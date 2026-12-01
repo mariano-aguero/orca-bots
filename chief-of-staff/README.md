@@ -52,7 +52,7 @@ Two optional automations. The flow watch runs hourly and lists what stalled, wit
 ```sh
 orca automations create --bot "Chief of staff" --name "Flow watch" \
   --trigger "0 * * * *" --runs-in new --results-to chat \
-  --precheck "$HOME/.local/bin/automation-gate flow-watch 40 40" \
+  --precheck "$HOME/.local/bin/automation-gate flow-watch <max_load> 40" \
   --prompt "$(cat examples/automation-flow-watch.txt)"
 orca automations create --bot "Chief of staff" --name "PR flow metrics" \
   --trigger "15 8 * * 1" --runs-in chat --results-to chat \
