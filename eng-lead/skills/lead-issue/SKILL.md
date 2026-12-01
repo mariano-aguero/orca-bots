@@ -31,7 +31,7 @@ On OK, write the brief to a file: the approved plan, the repo rules, the commit 
 - on the risky tier, and wherever a model is cheap, a formal model of the invariants the change must keep (TLA+ for protocols and concurrency, Lean for pure logic, Kani for Rust, invariant tests for contracts). It counts only if it catches a planted bug;
 - the repo's full local check before each push, one push per round, and CI watched in the foreground (`gh pr checks <n> --watch` with a timeout, repeated until it finishes);
 - a How to test section with the real commands and their real output;
-- once the PR is green and only waits on review, report and stop: do not wait for approvals. Start one worker:
+- once the PR is green and only waits on review, report and stop: do not wait for approvals. With `pr-classify` installed (`tools/pr-classify` in this repo), I confirm its state and reasons for the PR before reporting it, and never report one ready while a check is red. Start one worker:
 `orca orchestration worker-start --spec-file <brief> --worktree new-child --repo <selector> --base-branch <base> --agent claude --model <writer model> --task-title "<issue key>: <title>"`
 Follow it with `orca orchestration worker-show` and my mail. Answer its questions from the plan. What the plan does not answer goes to my owner.
 

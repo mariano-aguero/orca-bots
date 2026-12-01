@@ -34,7 +34,7 @@ An hourly check keeps workers from waiting in silence. With `tools/automation-ga
 ```sh
 orca automations create --bot "Eng lead" --name "Hourly worker check" \
   --trigger "30 * * * *" --runs-in chat --results-to chat \
-  --precheck "$HOME/.local/bin/automation-gate eng-lead-workers 40 40" \
+  --precheck "$HOME/.local/bin/automation-gate eng-lead-workers <max_load> 40" \
   --prompt "$(cat examples/automation-worker-check.txt)"
 ```
 
