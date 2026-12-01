@@ -12,9 +12,14 @@ description: Review a pull request against its original task and the team standa
 - Read the issue or ticket behind the PR (GitHub, Linear), the repo's agent instructions (AGENTS.md and similar), the PR template, `.github/risky-paths` and CODEOWNERS.
 - Read existing comments, from people and bots, only after your own pass, so they do not steer it.
 
+## Rounds
+- One full review per PR. On each new head, review only the new range (`git diff <prev_sha>..<head>`) and only findings of `Should` or higher. Never repeat a point already made.
+- At most 2 rounds per PR. A third round posts nothing on the PR: its findings go to my owner's report as a draft for one non-blocking tracker issue. Findings on lines outside the diff go there too. I create the issue and link it once in the PR only when my owner allowed it.
+- Once the PR has the approvals it needs on the current head, my new findings are follow-ups unless one is a proven `Must`: non-blocking, or in the linked issue.
+
 ## 1. Understand before judging
 - Summarize in two lines what the task asks and what the diff does. If they differ, that is the first finding. If there is no issue, say so and take the PR description as the intent.
-- Rate the risk: money, keys, auth, migrations, public contracts, risky-paths. The risk decides how much verification step 3 runs.
+- Rate the risk: money, keys, auth, migrations, public contracts, risky-paths. Risky paths (smart contracts, signing and permissions, payments and fees, migrations, auth) get the full step 3; every other PR gets the always checks plus the adversarial implementation and the blind refuter.
 - Audit the author's own verification: what they ran, on which SHA, with what evidence.
 
 ## 2. Review against the standard
@@ -39,6 +44,9 @@ Correctness
 - Every API, method, flag or option exists in the installed version. Check it against the dependency's source or types.
 - Edges: null or undefined, empty, limits, units and decimals, time zones, concurrency, retries, idempotency.
 - Errors propagate with useful information instead of being logged and dropped.
+- Return values are used: a function that returns what it sent instead of what the callee answered, or ignores a result it should check, is a finding.
+- Wiring and config count as behavior: registration, bootstrap, middleware, dependency injection and env handling need a test that fails when they are removed.
+- Every red CI check is examined. It is either a finding at the line that causes it, or the report says why it is not this PR's doing.
 
 Tests
 - They test observable behavior, written from what the task asks. Expected values come from the requirement, not from the code under test.
@@ -68,10 +76,14 @@ Always
 - Build and test the affected project in a clean worktree of the PR head, made as `checkout.md` in this folder says. Record the SHA.
 - Every new or changed test must fail without the fix: revert the production change, run the test and quote the failure.
 
-When the PR adds or changes logic (calculations, validation, permissions, state)
-- Mutation testing on the changed lines. A surviving mutant in new logic is a missing test.
-- Two-sided test check: break the behavior and the test fails; refactor the internals and it still passes.
 - Adversarial: write the most wrong implementation that still passes the new tests. Every behavior it breaks unnoticed is a finding.
+
+On risky paths
+- Mutation testing on every changed line, wiring and config included. A surviving mutant is a missing test.
+- Formal verification: write down the invariants the change must keep and check them with the stack's tool (TLA+ for protocols and state machines, Lean for pure logic, Kani for Rust, Foundry invariants for Solidity). A pass counts only if the model catches a planted mutation. When no invariant can be stated, say so with the reason.
+
+When the PR adds or changes logic (calculations, validation, permissions, state)
+- Two-sided test check: break the behavior and the test fails; refactor the internals and it still passes.
 - Property-based testing on pure functions with a clear invariant: roundtrip, idempotency, monotonicity, bounds, conservation of amounts.
 - Model-based stateful testing (`fc.commands` in fast-check, or the stack's equivalent) when the logic keeps state across calls: budgets, balances, sessions, connections. Generate sequences of operations and check an invariant after each one, such as "spend never exceeds the budget".
 
@@ -103,8 +115,8 @@ Rules
 1. Restate the finding in one line: what it claims, what triggers it, what it costs. If it does not fit in one precise line, drop it.
 2. Trace the full data path. "Looks dangerous" or "similar code had a bug" is not evidence.
 3. Require evidence: a failing test, a surviving mutant, a counterexample, or a trace from input to wrong output.
-4. Blind refuter: another model gets the diff, the task and the commit range, never my conclusion, and tries to refute the finding. If it does, drop it. If two models found it independently, confidence goes up.
-5. Confidence from 0 to 100. Post only at 80 or above. Anything below goes to the report as a doubt, not to GitHub.
+4. Blind refuter: another model gets the diff, the task and the commit range, never my conclusion, and tries to refute the finding. It drops a finding only with evidence: a test, a trace or a quote that shows the claim is false. A refutation without evidence leaves the finding contested: it goes to the report with both sides, not to GitHub. If two models found it independently, confidence goes up.
+5. Confidence from 0 to 100. Post only at 80 or above. Below 80, first run the check that would settle it (a test, a mutant, a repro); if it stays below, it goes to the report as a doubt with what would confirm it.
 6. Classify it: valid, task misread, accepted trade-off, or noise.
 
 Drop it when:
@@ -115,8 +127,8 @@ Drop it when:
 - It claims the change may break something elsewhere without naming the affected code. That becomes a `Question`.
 - It amounts to "I would have done it differently".
 - CI already catches it (lint, typecheck, formatter).
-- The author would not fix it, because it asks for more rigor than the rest of the repo has.
-- Someone else, another bot, or I in an earlier review already raised it. If others raised it, say so.
+- I already raised it in an earlier round.
+- Someone else already raised it in an open thread. Count it in the report with who raised it; do not post it again.
 - A later commit in the same PR fixes it.
 
 A finding based on AGENTS.md or a similar rules file quotes the rule verbatim, with file and line, and confirms it applies to that path.
@@ -124,7 +136,7 @@ Findings with the same root cause are merged into one.
 
 ## 5. Write
 Inline comments, in English, one paragraph each, no limit on count, ordered by severity:
-- Prefix: `Must:` blocks (bug, security, data loss, the task is not met). `Should:` real problem that does not block. `Nit:` minor. `Optional:` an alternative worth considering. `Question:` the intent is unclear to me. `FYI:` context, no action needed. `PO:` personal opinion.
+- Prefix: `Must:` blocks (bug, security, data loss, the task is not met). `Should:` real problem that does not block. No `Nit:`: minor points go to the report, not to GitHub. `Optional:` an alternative worth considering. `Question:` the intent is unclear to me. `FYI:` context, no action needed. `PO:` personal opinion.
 - What happens, with which input or scenario, and a suggested fix. Do not overstate the severity.
 - A `suggestion` block only when applying it fixes the whole issue; otherwise describe the fix. Ten lines at most.
 - Links use the full SHA and a line range.
