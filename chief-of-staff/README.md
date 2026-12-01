@@ -12,7 +12,11 @@ An Orca bot that starts your day with one short plan: issues assigned to you, pu
 
 - `SOUL.md`: who the bot is, what it reads, which bot gets which work, and what it may never do.
 - `skills/triage/SKILL.md`: the procedure. Morning plan, hand-offs after your OK, and the evening report.
+- `skills/pr-status/SKILL.md`: where your PRs stand, which feedback nobody answered, and who holds each PR.
+- `tools/feedback-audit.py`: the read-only audit behind it.
 - `examples/automation-morning.txt` and `examples/automation-evening.txt`: the two automation prompts.
+- `examples/automation-flow-watch.txt`: an hourly watch that finds stalled work and hands it off.
+- `examples/automation-flow-metrics.txt`: a weekly report on how PRs flow.
 
 ## Install
 
@@ -22,8 +26,10 @@ Create a bot in Orca named `Chief of staff`, then from this folder:
 BOT=$(dirname "$(grep -l '"name": "Chief of staff"' ~/.orca/bots/*/bot.json)")
 cp "$BOT/SOUL.md" "$BOT/SOUL.md.bak"
 cp SOUL.md "$BOT/SOUL.md"
-mkdir -p "$BOT/.claude/skills/triage"
+mkdir -p "$BOT/.claude/skills/triage" "$BOT/.claude/skills/pr-status" "$BOT/tools"
 cp skills/triage/SKILL.md "$BOT/.claude/skills/triage/"
+cp skills/pr-status/SKILL.md "$BOT/.claude/skills/pr-status/"
+cp tools/feedback-audit.py "$BOT/tools/"
 ```
 
 Then add the two automations:
@@ -38,6 +44,30 @@ orca automations create --bot "Chief of staff" --name "End of day" \
 ```
 
 It reads Linear and Granola through a connector or the MCP servers of your Claude Code. Hand-offs go to the bots named `Eng lead` and `PR shepherd` in this repo, through Orca mail.
+
+## Flow watch and metrics
+
+Two optional automations. The flow watch runs hourly and lists what stalled, with the bot that owns each: a PR with a red check, a conflict or an unanswered point and nobody on it, a worker that only waits while it holds a slot, a red default branch. It ends with NO_REPLY when nothing stalled. To let it hand stalls off by itself, change the last line of the prompt to "Allowed: my owner allowed handing stalls to the owning bot". The metrics report runs weekly and measures time to merge, PR size, review rounds and stack depth, so you can tell whether a rule change helped.
+
+```sh
+orca automations create --bot "Chief of staff" --name "Flow watch" \
+  --trigger "0 * * * *" --runs-in new --results-to chat \
+  --precheck "$HOME/.local/bin/automation-gate flow-watch 40 40" \
+  --prompt "$(cat examples/automation-flow-watch.txt)"
+orca automations create --bot "Chief of staff" --name "PR flow metrics" \
+  --trigger "15 8 * * 1" --runs-in chat --results-to chat \
+  --prompt "$(cat examples/automation-flow-metrics.txt)"
+```
+
+The precheck is `tools/automation-gate.sh` from this repo. Both prompts and the `pr-status` skill use `pr-classify` from `tools/pr-classify` when it is installed.
+
+## Settings
+
+| Line in the prompt | Meaning |
+|---|---|
+| `Allowed reviewers: @a, @b` | whose feedback counts in the audit and the flow watch |
+| `Repos: <owner/repo>, ...` | where the flow watch checks the default branch |
+| `GitHub owner`, `Team` | what the weekly metrics cover |
 
 ## Standup
 
