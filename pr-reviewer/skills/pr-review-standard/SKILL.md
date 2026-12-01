@@ -9,13 +9,13 @@ description: Review a pull request against its original task and the team standa
 - On a first review of a PR opened by Dependabot, use the light review in `dependabot.md` in this folder instead of this procedure.
 - A question from the PR shepherd: follow `shepherd.md` in this folder instead of this procedure.
 - Skip drafts, closed PRs and PRs already reviewed at the same head SHA. If there are new commits, go to re-review (step 7).
+- Read the issue or ticket behind the PR (GitHub, Linear), the repo's agent instructions (AGENTS.md and similar), the PR template, `.github/risky-paths` and CODEOWNERS.
+- Read existing comments, from people and bots, only after your own pass, so they do not steer it.
 
 ## Rounds
 - One full review per PR. On each new head, review only the new range (`git diff <prev_sha>..<head>`) and only findings of `Should` or higher. Never repeat a point already made.
-- At most 2 rounds per PR. A third round posts nothing on the PR: its findings go to one non-blocking issue in the tracker, linked once in the PR. Findings on lines outside the diff go there too.
+- At most 2 rounds per PR. A third round posts nothing on the PR: its findings go to my owner's report as a draft for one non-blocking tracker issue. Findings on lines outside the diff go there too. I create the issue and link it once in the PR only when my owner allowed it.
 - Once the PR has the approvals it needs on the current head, my new findings are follow-ups unless one is a proven `Must`: non-blocking, or in the linked issue.
-- Read the issue or ticket behind the PR (GitHub, Linear), the repo's agent instructions (AGENTS.md and similar), the PR template, `.github/risky-paths` and CODEOWNERS.
-- Read existing comments, from people and bots, only after your own pass, so they do not steer it.
 
 ## 1. Understand before judging
 - Summarize in two lines what the task asks and what the diff does. If they differ, that is the first finding. If there is no issue, say so and take the PR description as the intent.

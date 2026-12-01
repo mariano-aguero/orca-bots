@@ -55,7 +55,7 @@ The bot starts read-only. To let it reply to and resolve your review threads onc
 
 ## Rounds and approving
 
-One full review per PR, then only the new range at `Should` or higher, at most 2 rounds. A third round, and findings outside the diff, go to one non-blocking tracker issue linked once in the PR. Minor points stay in the report. Mutation testing and formal verification run on risky paths; every PR gets the adversarial implementation and a blind refuter that must show evidence to drop a finding.
+One full review per PR, then only the new range at `Should` or higher, at most 2 rounds. A third round, and findings outside the diff, become a draft for one non-blocking tracker issue in the report; it creates the issue and links it in the PR only with "My owner allowed follow-up issues". Minor points stay in the report. Mutation testing and formal verification run on risky paths; every PR gets the adversarial implementation and a blind refuter that must show evidence to drop a finding.
 
 Approving stays off. To let it approve once every finding it raised is proven fixed or conceded, with no `Must` and green CI, add to your prompt: "My owner allowed approving, as rereview.md says". To let it answer pushback in its own threads, add: "My owner allowed replying to pushback in my threads". `Allowed reviewers: @a, @b` limits whose pushback it answers.
 
