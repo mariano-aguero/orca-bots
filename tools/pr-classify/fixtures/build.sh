@@ -57,7 +57,7 @@ case_ how-to-test-missing '.pullRequest.body = "## What\n\nAdds a thing.\n\n## C
 case_ how-to-test-template '.pullRequest.body = "## What\n\n## How to test\n\n<!-- Replace <project> with the package you touched. -->\n\n```bash\nbun install\nbunx nx run-many -t typecheck lint test build --projects=<project>\n```\n\n<!-- Say what a reviewer should see. -->\n\n## Checklist\n"'
 case_ how-to-test-commented-out '.pullRequest.body = "## How to test\n\n<!-- paste output here -->\n\n## Checklist\n"'
 case_ how-to-test-no-output '.pullRequest.body = "## How to test\r\n\r\n```bash\r\nbun install\r\nbunx nx test my-package\r\n```\r\n\r\nThe tests pass.\r\n"'
-case_ how-to-test-head-line '.pullRequest.body = "### How to Test:\n\n```bash\nRUN=$(tools/verify/up.sh | tail -1)\n```\n\nhead: 37f3c6e0f3cd3b78d76478b2a2f5864d25c3939f\n"'
+case_ how-to-test-head-line '.pullRequest.body = "### How to Test:\n\n```bash\nRUN=$(tools/verify/up.sh | tail -1)\n```\n\nhead: 2222222222222222222222222222222222222222\n"'
 case_ how-to-test-prompt-output '.pullRequest.body = "## How to verify\n\n```console\n$ pnpm test\n888 passed\n```\n"'
 case_ how-to-test-output-in-next-section '.pullRequest.body = "## How to test\n\n```bash\nbun test\n```\n\n## Notes\n\n```\n12 passed\n```\n"'
 case_ approvals-missing '.pullRequest.reviews.nodes |= map(select(.author.login? != "bob"))'

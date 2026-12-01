@@ -9,7 +9,14 @@ Lists every open PR that `author` opened in the `org` of `config.json` and says 
 ./pr-classify --json   # one object per PR: repo, number, url, title, state, reasons[]
 ```
 
-Needs `gh` (logged in with read access to the org) and `jq` 1.6 or later. Copy the folder somewhere stable and run it by its full path; a symlink to it does not find `config.json`. `PR_CLASSIFY_CONFIG=<file>` points it at another config.
+Needs `gh` (logged in with read access to the org) and `jq` 1.6 or later. Copy the folder somewhere stable. A symlink to the script does not find `config.json`, so put a small wrapper on your PATH, which the bots call as `pr-classify`:
+
+```sh
+mkdir -p "$HOME/.local/share/orca-bots" && cp -R tools/pr-classify "$HOME/.local/share/orca-bots/"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$HOME/.local/share/orca-bots/pr-classify/pr-classify" > "$HOME/.local/bin/pr-classify"
+chmod +x "$HOME/.local/bin/pr-classify"
+```
+ `PR_CLASSIFY_CONFIG=<file>` points it at another config.
 
 ## Config
 
