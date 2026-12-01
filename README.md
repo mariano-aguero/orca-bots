@@ -43,10 +43,10 @@ The soul stays short and stable. The procedure lives in the skill, so it can imp
 
   ```sh
   install -m 755 tools/automation-gate.sh "$HOME/.local/bin/automation-gate"
-  --precheck "$HOME/.local/bin/automation-gate pr-shepherd 40 20 && $HOME/.local/bin/gh-changed $BOT/state/last $BOT/state/precheck.sh"
+  --precheck "PATH=$(dirname "$(command -v gh)"):/usr/bin:/bin sh -c '$HOME/.local/bin/automation-gate pr-shepherd <max_load> 20 && $HOME/.local/bin/gh-changed $BOT/state/last $BOT/state/precheck.sh'"
   ```
 
-  The arguments are a name per automation, the highest 1 minute load average that may start a run (4 per CPU when left out) and the gap in minutes (20 when left out). Stamps live in `$XDG_STATE_HOME/orca-bots`, or `$HOME/.local/state/orca-bots`.
+  The arguments are a name per automation, the highest 1 minute load average that may start a run, and the gap in minutes (20 when left out). Pick `<max_load>` above your machine's normal busy load (`sysctl -n vm.loadavg` on macOS, `/proc/loadavg` on Linux); left out, it is 4 per CPU, which a machine running many workers passes often. Prechecks run with a short PATH, so the `sh -c` wrapper gives both commands the same one. Stamps live in `$XDG_STATE_HOME/orca-bots`, or `$HOME/.local/state/orca-bots`.
 
 ### Scheduling several bots
 

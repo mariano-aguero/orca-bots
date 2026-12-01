@@ -7,11 +7,11 @@
 set -eu
 name=${1:?usage: automation-gate.sh <name> [max_load] [gap_minutes]}
 if [ -r /proc/loadavg ]; then
-  cpus=$(getconf _NPROCESSORS_ONLN)
+  cpus=$(/usr/bin/getconf _NPROCESSORS_ONLN)
   load=$(cut -d' ' -f1 /proc/loadavg)
 else
-  cpus=$(sysctl -n hw.ncpu)
-  load=$(sysctl -n vm.loadavg | awk '{print $2}')
+  cpus=$(/usr/sbin/sysctl -n hw.ncpu)
+  load=$(/usr/sbin/sysctl -n vm.loadavg | awk '{print $2}')
 fi
 max_load=${2:-$((cpus * 4))}
 gap=${3:-20}
