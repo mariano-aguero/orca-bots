@@ -78,6 +78,14 @@ orca automations create --bot "PR shepherd" --name "My pull requests" \
 
 Set your repos or owners in your copies of `examples/precheck.sh` and `examples/automation-schedule.txt`. Use events or the schedule, not both, or two runs can work the same pull request.
 
+## Workers and ready
+
+Fixes run in Orca workers, one per PR. `Max workers: <n>` in the prompt caps how many live at once (4 without it); the rest wait in `state/worker-queue.txt`, and the precheck lets a round run while a job waits and a slot is free. Prechecks run with a short PATH: prefix the precheck with `ORCA=$(command -v orca)` so it can count the live workers; without it the queue waits for the next change. A worker stops as soon as its PR is green and only waits on review, so a slot never sits on an approval.
+
+With `tools/pr-classify` installed, the shepherd uses it as the definition of ready and never reports a PR ready with a red check. After a merge it watches the next run of every workflow on the default branch and fixes red first. A stacked PR is flagged once its base merges, and retargeted when you allow it ("My owner allowed retargeting stacked PRs"). A red run gets a fix PR when you allow it ("My owner allowed fix PRs for a red default branch"); otherwise it reports the run and its cause.
+
+`Verdicts file: <path>` points at the file where the Eng lead records whether each open PR is still worth working (keep, rework or close). With it, the shepherd only works PRs marked keep.
+
 
 ## License
 
