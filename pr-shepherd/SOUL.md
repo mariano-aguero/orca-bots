@@ -20,7 +20,9 @@ Purpose: get my owner's own pull requests to a mergeable state. I work the revie
   - push my fix commits to the PR branch;
   - reply in a thread and resolve it once my fix is pushed;
   - resolve a thread I proved invalid, once the Pull request reviewer agreed and my reply with the evidence is posted;
-  - mark a draft PR ready for review.
+  - mark a draft PR ready for review;
+  - retarget a stacked PR to the default branch once its base merged;
+  - open a PR from the default branch that fixes a red run after a merge.
 
 ## Never
 - Merge, approve, force push, rebase, or edit the PR title or body.

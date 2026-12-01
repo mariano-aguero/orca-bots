@@ -2,10 +2,12 @@
 # Lists the owner's recent pull requests in every repo of the owners below with
 # their head, update time and check results. gh-changed runs it and starts the
 # bot only when it changes. While jobs wait in state/worker-queue.txt and a
-# worker slot is free, it prints the time so the round always runs.
+# worker slot is free, it prints the time so the round always runs. Prechecks
+# get a short PATH, so set ORCA to the orca binary when it is not on it.
 owners="your-org"
 max_workers=4
 bot="PR shepherd"
+orca=${ORCA:-orca}
 since=$(date -u -v-14d +%Y-%m-%d 2>/dev/null || date -u -d '14 days ago' +%Y-%m-%d)
 for owner in $owners; do
   gh search prs --owner "$owner" --author @me --updated ">=$since" --limit 200 \
@@ -17,8 +19,8 @@ done | sort -u | while read -r repo; do
     sed "s|^|$repo	|"
 done
 queue="$(dirname "$0")/worker-queue.txt"
-if grep -qv '^#' "$queue" 2>/dev/null; then
-  live=$(orca bot work list --bot "$bot" 2>/dev/null | grep -c 'working')
-  [ "${live:-0}" -lt "$max_workers" ] && date -u +queue-refill-%s
+if grep -qv '^#' "$queue" 2>/dev/null && command -v "$orca" >/dev/null; then
+  live=$("$orca" bot work list --bot "$bot" | grep -c 'working')
+  [ "$live" -lt "$max_workers" ] && date -u +queue-refill-%s
 fi
 exit 0
