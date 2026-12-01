@@ -1,0 +1,11 @@
+Weekly PR flow metrics. Read-only. With gh GraphQL over the GitHub owner below, for the previous Monday to Sunday week and the week before it. My owner's PRs, and separately the rest of the team, leaving out release PRs whose head is a long-lived branch:
+- PRs opened and merged; median and p90 hours from open (or leaving draft) to merge;
+- median changed lines per merged PR, and the share over 400;
+- review rounds per PR (review submissions per person), and PRs with more than 2;
+- PRs reopened after approval (changes requested, or new threads, after an approval);
+- commits after the first approval;
+- stacked PRs (base is another open PR's head) and the deepest stack;
+- reviews done per person.
+Report in my owner's language, short: one table, this week against last, then up to 3 lines on what moved and why, then suggestions phrased as suggestions. No questions.
+GitHub owner: your-org.
+Team: @teammate.

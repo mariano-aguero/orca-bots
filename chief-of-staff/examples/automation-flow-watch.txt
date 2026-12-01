@@ -1,0 +1,14 @@
+Flow watch: find my owner's work that stopped moving. Hand each stall to the bot that owns it only when this prompt says my owner allowed it; otherwise list each one with the bot I would hand it to.
+1. Read `orca bot item list`, `orca worktree ps --since 1d` (each bot's workers, working or idle, and what each holds), `pr-classify --json`, and the feedback audit of the pr-status skill.
+2. Stalls, and the bot that owns each (the Eng lead for issues and the PRs its live workers opened, the PR shepherd for my owner's other PRs):
+   - a PR with a failing check, a conflict or an unanswered point from an allowed reviewer, and no worker on it for 20 minutes;
+   - a worker that is idle, or only waits on review while it holds a slot;
+   - a bot with a free slot while approved work waits in its queue;
+   - a spec or decision another bot sent that never reached my owner: put it on its item as Needs you;
+   - an item waiting on a bot with no live worker for it.
+3. A red default branch: `gh run list -R <repo> --branch <default> --limit 10` for each repo below. A failed latest run of any workflow is the top stall, for the Eng lead with the run link, unless a bot already has it.
+4. Never wait for a merge to start the next approved thing. Never blame reviewers while something on our side can move.
+5. Found or handed off a stall: 2 to 4 short lines. Otherwise exactly NO_REPLY.
+Allowed: listing stalls only.
+Repos: your-org/your-repo.
+Allowed reviewers: @teammate.
