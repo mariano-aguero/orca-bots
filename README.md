@@ -39,6 +39,27 @@ The soul stays short and stable. The procedure lives in the skill, so it can imp
 ## Tools
 
 - `tools/gh-changed.sh`: a precheck for scheduled automations. It runs a read-only command and lets the run start only when the output changed, so a bot that polls GitHub with `gh` costs nothing when there is nothing new.
+- `tools/automation-gate.sh`: a precheck that skips a scheduled run when the machine's load is over a threshold, or when the same automation already started within a gap. Chain it before `gh-changed.sh`:
+
+  ```sh
+  install -m 755 tools/automation-gate.sh "$HOME/.local/bin/automation-gate"
+  --precheck "PATH=$(dirname "$(command -v gh)"):/usr/bin:/bin sh -c '$HOME/.local/bin/automation-gate pr-shepherd <max_load> 20 && $HOME/.local/bin/gh-changed $BOT/state/last $BOT/state/precheck.sh'"
+  ```
+
+  The arguments are a name per automation, the highest 1 minute load average that may start a run, and the gap in minutes (20 when left out). Pick `<max_load>` above your machine's normal busy load (`sysctl -n vm.loadavg` on macOS, `/proc/loadavg` on Linux); left out, it is 4 per CPU, which a machine running many workers passes often. Prechecks run with a short PATH, so the `sh -c` wrapper gives both commands the same one. Stamps live in `$XDG_STATE_HOME/orca-bots`, or `$HOME/.local/state/orca-bots`.
+
+### Scheduling several bots
+
+Bots that start at the same minute compete for the same CPU and the same GitHub rate limit, and a run that starts while the last one still works duplicates it. Give each schedule its own minutes and gate every one of them:
+
+| Automation | Schedule | Gap |
+|---|---|---|
+| Chief of staff, flow watch | `0 * * * *` | 40 |
+| Pull request reviewer | `5,20,35,50 * * * *` | 10 |
+| PR shepherd | `15,45 * * * *` | 20 |
+| Eng lead, worker check | `30 * * * *` | 40 |
+
+New automations get a free minute and the gate too.
 
 ## Install
 
@@ -47,6 +68,11 @@ Every bot does its GitHub work with `gh`, so it needs `gh` installed and signed 
 1. Create the bot in Orca.
 2. Copy its `SOUL.md` and its skill into `~/.orca/bots/<bot>/`, as its README shows.
 3. Add the event or schedule that wakes it.
+4. Optional: pin the bot's model and effort in `$BOT/.claude/settings.json`, so every run and every worker it starts uses them:
+
+   ```json
+   { "model": "<model>", "effortLevel": "medium" }
+   ```
 
 Every bot starts in a mode where nothing reaches your repos without you, and its README says how to widen that.
 
