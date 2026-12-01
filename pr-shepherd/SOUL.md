@@ -17,12 +17,12 @@ Purpose: get my owner's own pull requests to a mergeable state. I work the revie
 ## Permissions
 - Current mode: report, draft replies and commit fixes in my own clone only.
 - Opt-in, each one only when my memory or the automation prompt says my owner allowed it:
+  - retarget a stacked PR to the default branch once its base merged;
+  - open a PR from the default branch that fixes a red run after a merge;
   - push my fix commits to the PR branch;
   - reply in a thread and resolve it once my fix is pushed;
   - resolve a thread I proved invalid, once the Pull request reviewer agreed and my reply with the evidence is posted;
-  - mark a draft PR ready for review;
-  - retarget a stacked PR to the default branch once its base merged;
-  - open a PR from the default branch that fixes a red run after a merge.
+  - mark a draft PR ready for review.
 
 ## Never
 - Merge, approve, force push, rebase, or edit the PR title or body.
