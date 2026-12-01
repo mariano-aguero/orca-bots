@@ -1,0 +1,123 @@
+{
+  "nameWithOwner": "your-org/your-repo",
+  "pullRequest": {
+    "number": 1,
+    "title": "feat: add a thing",
+    "url": "https://github.com/your-org/your-repo/pull/1",
+    "body": "",
+    "isDraft": false,
+    "headRefOid": "1111111111111111111111111111111111111111",
+    "mergeable": "MERGEABLE",
+    "author": {
+      "login": "you",
+      "__typename": "User"
+    },
+    "commits": {
+      "nodes": [
+        {
+          "commit": {
+            "oid": "1111111111111111111111111111111111111111",
+            "statusCheckRollup": {
+              "state": "FAILURE",
+              "contexts": {
+                "pageInfo": {
+                  "hasNextPage": false
+                },
+                "nodes": [
+                  {
+                    "__typename": "CheckRun",
+                    "name": "PR evidence",
+                    "status": "COMPLETED",
+                    "conclusion": "CANCELLED",
+                    "startedAt": "2025-01-10T10:00:00Z",
+                    "databaseId": 1001,
+                    "checkSuite": {
+                      "workflowRun": {
+                        "event": "pull_request",
+                        "workflow": {
+                          "name": "PR evidence"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "__typename": "CheckRun",
+                    "name": "ci",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "startedAt": "2025-01-10T10:00:00Z",
+                    "databaseId": 1002,
+                    "checkSuite": {
+                      "workflowRun": {
+                        "event": "pull_request",
+                        "workflow": {
+                          "name": "CI"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "__typename": "CheckRun",
+                    "name": "lint",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "startedAt": "2025-01-10T10:00:00Z",
+                    "databaseId": 1003,
+                    "checkSuite": {
+                      "workflowRun": {
+                        "event": "pull_request",
+                        "workflow": {
+                          "name": "Lint"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "__typename": "CheckRun",
+                    "name": "PR evidence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "startedAt": "2025-01-10T10:00:00Z",
+                    "databaseId": 1004,
+                    "checkSuite": {
+                      "workflowRun": {
+                        "event": "pull_request",
+                        "workflow": {
+                          "name": "PR evidence"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reviews": {
+      "pageInfo": {
+        "hasNextPage": false
+      },
+      "nodes": [
+        {
+          "author": {
+            "login": "alice",
+            "__typename": "User"
+          },
+          "state": "APPROVED",
+          "submittedAt": "2025-01-10T11:00:00Z",
+          "commit": {
+            "oid": "1111111111111111111111111111111111111111"
+          }
+        }
+      ]
+    },
+    "reviewThreads": {
+      "pageInfo": {
+        "hasNextPage": false
+      },
+      "nodes": []
+    }
+  }
+}

@@ -38,6 +38,7 @@ The soul stays short and stable. The procedure lives in the skill, so it can imp
 
 ## Tools
 
+- `tools/pr-classify/`: a read-only classifier that says whether each of your open pull requests is ready, blocked or waiting, with the reasons. The PR shepherd, the Chief of staff and the Eng lead use it as their one definition of ready. Its README has the config.
 - `tools/gh-changed.sh`: a precheck for scheduled automations. It runs a read-only command and lets the run start only when the output changed, so a bot that polls GitHub with `gh` costs nothing when there is nothing new.
 - `tools/automation-gate.sh`: a precheck that skips a scheduled run when the machine's load is over a threshold, or when the same automation already started within a gap. Chain it before `gh-changed.sh`:
 

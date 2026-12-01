@@ -1,0 +1,11 @@
+{
+  "org": "your-org",
+  "author": "@me",
+  "approvals_required": 2,
+  "reviewers": [],
+  "how_to_test_headings": ["How to test", "How to verify"],
+  "template_placeholders": [],
+  "output_line_patterns": [],
+  "shell_languages": ["bash", "sh", "shell", "zsh", "console"],
+  "output_languages": ["", "text", "txt", "plaintext", "output", "log"]
+}

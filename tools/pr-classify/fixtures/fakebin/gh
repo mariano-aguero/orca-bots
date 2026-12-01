@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stands in for gh in test.sh. `gh search prs` prints the lines in
+# $FAKE_SEARCH; `gh api graphql` prints the case file that $FAKE_PRS maps the
+# PR number to, already past --jq. A number mapped to "fail" exits 1, and
+# "unknown-then:<case>" answers mergeability-unknown first, then <case>.
+set -euo pipefail
+cases="$(cd "$(dirname "$0")/../cases" && pwd)"
+if [ "$1" = search ]; then printf '%s\n' "$FAKE_SEARCH"; exit 0; fi
+number=""
+for arg in "$@"; do case "$arg" in number=*) number="${arg#number=}" ;; esac; done
+name="$(printf '%s\n' "$FAKE_PRS" | awk -v n="$number" '$1 == n { print $2 }')"
+case "$name" in
+  fail) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
+  unknown-then:*)
+    seen="$FAKE_STATE/seen-$number"
+    if [ -f "$seen" ]; then name="${name#unknown-then:}"; else touch "$seen"; name=mergeability-unknown; fi ;;
+esac
+jq --argjson n "$number" '.pullRequest.number = $n' "$cases/$name.json"

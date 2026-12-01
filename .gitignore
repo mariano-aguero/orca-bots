@@ -1,3 +1,4 @@
 .claude/
 .cursor/
 .DS_Store
+tools/pr-classify/fixtures/cases/
