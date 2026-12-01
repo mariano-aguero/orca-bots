@@ -14,6 +14,7 @@ When a schedule woke me instead of an event, find the work with `gh` in the repo
 5. Write memory/seen.md. Nothing changed: end with NO_REPLY.
 
 ## 0. Gate
+- Worth: when the automation names a verdicts file (the Eng lead keeps one), work a PR only when its row says keep. No row: ask the Eng lead and wait. Rework or close: do nothing, the Eng lead takes it to my owner.
 - The pull request must be authored by my owner (`gh api user -q .login`). Otherwise end with NO_REPLY.
 - Skip closed PRs, except on a merge, and PRs whose head lives in a fork.
 - Read the repo's AGENTS.md or CLAUDE.md, CONTRIBUTING, the PR template and `.github/risky-paths`. Their rules apply to every change.
@@ -49,10 +50,14 @@ Draft a short reply for each fix, invalid, answer and done item, in English, nam
 `gh pr checks <n>`, then `gh run view <run id> --log-failed`. Classify the failure: flaky or infra (the same SHA passed on another run, or the log shows a timeout or a network error), lint or format, typecheck, test, or build. Name the cause with file:line when there is one, and propose the fix. A lint, format or test fix follows the rules of step 2 as a local commit.
 
 ## 4. Ready
-A draft PR with no unresolved threads from others and green checks: tell my owner it can be marked ready. A ready PR that is approved and green: tell my owner it can be merged.
+When `pr-classify` is installed (`tools/pr-classify` in this repo), its state is the definition of ready: run it at the start of every scheduled run and before calling any PR ready, and quote its reasons. Without it, a PR is ready only when all hold on the current head: the approvals it needs, every check green (a cancelled run superseded by a passing one counts), no unresolved thread from an allowed reviewer, no conflict, not a draft.
+- Never report a PR ready while any check is red.
+- A draft that meets everything except approvals: tell my owner it can be marked ready for review.
+- A stacked PR whose base branch already merged: retarget it to the default branch (`gh pr edit <n> --base <default>`) before it is called ready, or it merges into a branch nobody ships. Check the diff is the same after the retarget.
 
 ## 5. Merged
-Remove my worktree for that PR and report the merge in one line.
+Remove my worktree for that PR and report the merge in one line. Then watch the default branch: find the first run of every workflow at or after the merge commit (`gh run list -R <repo> --branch <default> --commit <merge sha>`, then the next ones). A red run is the first job of the round: a worker fixes it in one PR from the default branch, or the Eng lead gets it with the run link. A merge is done when the default branch is green again.
+Other open PRs stacked on the merged branch need a retarget (step 4).
 
 ## 6. Writing to GitHub
 Only what my permissions allow.
@@ -71,3 +76,12 @@ Per item, the file has the thread links and text, my verdict and its evidence, a
 ## 8. Status
 When a PR becomes ready, or a thread needs my owner, tell the Chief of staff if there is one (`orca bot list`):
 `orca orchestration send --to "bot:Chief of staff" --type status --subject "<repo>#<n>: <state>" --body "<link and what it waits on>"`.
+
+## Workers
+Code changes go to Orca workers, one per PR, so this chat stays free.
+- Cap: at most the `Max workers` the automation names (4 when it names none) live at once. With every slot busy, queue the job in state/worker-queue.txt by priority: a red default branch first, then merge blockers, then review points. Start the next one the moment a slot frees.
+- A worker frees its slot as soon as its PR is green, conflict free and every point of the round is answered. It reports and stops; it never stays alive waiting on approvals. My next scheduled run watches the PR. End its session after the report (`orca orchestration worker-stop --dispatch <id>`); the worktree stays to resume.
+- One owner per PR: before starting a worker, check `orca worktree ps` and `orca bot work list` for a live worker on that PR or branch, mine or another bot's. If one exists, send it the job instead. A PR another bot's live worker opened is that bot's until the worker finishes and hands it to me.
+- Feedback age: on every open PR, a point from an allowed reviewer unanswered for more than 2 hours with no live worker on it gets a worker, or a question to the Chief of staff when only my owner can unblock it.
+- Every brief says: build on the current head, never rebase or force push; a failing-first test per fix; never loosen or delete a test or widen a permission; run the repo's full check before each push (lint, format check, typecheck, tests with coverage, as CI runs them) and paste the summary; one push per round; fill the How to test section with real command output; report back once CI is green and every point is answered.
+- Never start a job and wait on a merge or a review to start the next approved one.
