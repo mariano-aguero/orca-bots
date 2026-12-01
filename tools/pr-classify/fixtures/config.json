@@ -1,0 +1,33 @@
+{
+  "approvals_required": 2,
+  "reviewers": [
+    "alice",
+    "bob",
+    "you"
+  ],
+  "how_to_test_headings": [
+    "How to test",
+    "How to verify"
+  ],
+  "template_placeholders": [
+    "<project>"
+  ],
+  "output_line_patterns": [
+    "^\\s*head:\\s*[0-9a-f]{7,40}\\s*$"
+  ],
+  "shell_languages": [
+    "bash",
+    "sh",
+    "shell",
+    "zsh",
+    "console"
+  ],
+  "output_languages": [
+    "",
+    "text",
+    "txt",
+    "plaintext",
+    "output",
+    "log"
+  ]
+}

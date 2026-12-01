@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Lists the open PRs of config.author in config.org and classifies each one.
+# Read-only on GitHub. Usage: pr-classify [--json]
+set -euo pipefail
+dir="$(cd "$(dirname "$0")" && pwd)"
+cfg="$(cat "${PR_CLASSIFY_CONFIG:-$dir/config.json}")"
+org="$(jq -r .org <<<"$cfg")"
+author="$(jq -r .author <<<"$cfg")"
+
+json=false
+case "${1:-}" in
+  --json) json=true ;;
+  "") ;;
+  *) echo "usage: pr-classify [--json]" >&2; exit 2 ;;
+esac
+
+fetch() {
+  gh api graphql -f owner="${1%/*}" -f name="${1#*/}" -F number="$2" \
+    -F query=@"$dir/pr.graphql" --jq .data.repository
+}
+
+results="$(
+  gh search prs --author "$author" --owner "$org" --state open \
+    --json repository,number --limit 200 \
+    --jq '.[] | "\(.repository.nameWithOwner) \(.number)"' |
+  while read -r repo number; do
+    pr="$(fetch "$repo" "$number")" || exit 1
+    # GitHub computes mergeability lazily: the first read after a push is
+    # often UNKNOWN, so ask once more before reporting it.
+    if [ "$(jq -r .pullRequest.mergeable <<<"$pr")" = UNKNOWN ]; then
+      sleep 3
+      pr="$(fetch "$repo" "$number")" || exit 1
+    fi
+    jq -c --argjson cfg "$cfg" -f "$dir/classify.jq" <<<"$pr" || exit 1
+  done | jq -s 'sort_by({ready: 0, waiting: 1, blocked: 2}[.state], .repo, .number)'
+)"
+
+if [ "$(jq length <<<"$results")" -ge 200 ]; then
+  echo "warning: 200 PRs found, the search limit; some may be missing" >&2
+fi
+
+if $json; then
+  echo "$results"
+  exit 0
+fi
+jq -r '.[] | [.state, "\(.repo | split("/")[1])#\(.number)", (if .reasons == [] then "-" else .reasons | join("; ") end)] | @tsv' <<<"$results" |
+  awk -F'\t' 'BEGIN { printf "%-8s %-28s %s\n", "STATE", "PR", "REASONS" }
+              { printf "%-8s %-28s %s\n", $1, $2, $3 }'
