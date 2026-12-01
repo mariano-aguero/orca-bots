@@ -11,8 +11,9 @@ An Orca bot that turns an issue into a draft pull request without writing code i
 ## Files
 
 - `SOUL.md`: who the bot is, what wakes it and what it may never do.
-- `skills/lead-issue/SKILL.md`: the procedure. Plan and stop, writer, verifier, report.
+- `skills/lead-issue/SKILL.md`: the procedure. Worth check, plan and stop, writer, verifier, report, workers.
 - `examples/memory.txt`: how to set the writer and verifier models.
+- `examples/automation-worker-check.txt`: the hourly worker check prompt.
 
 ## Install
 
@@ -26,7 +27,31 @@ mkdir -p "$BOT/.claude/skills/lead-issue"
 cp skills/lead-issue/SKILL.md "$BOT/.claude/skills/lead-issue/"
 ```
 
-It has no automation. Hand it an issue in its chat, or let the Chief of staff hand it one after your OK. Tell it once which models to use, as `examples/memory.txt` shows.
+Hand it an issue in its chat, or let the Chief of staff hand it one after your OK. Tell it once which models to use, as `examples/memory.txt` shows.
+
+An hourly check keeps workers from waiting in silence. With `tools/automation-gate.sh` from this repo as its precheck, it skips the run when the machine is loaded:
+
+```sh
+orca automations create --bot "Eng lead" --name "Hourly worker check" \
+  --trigger "30 * * * *" --runs-in chat --results-to chat \
+  --precheck "$HOME/.local/bin/automation-gate eng-lead-workers 40 40" \
+  --prompt "$(cat examples/automation-worker-check.txt)"
+```
+
+## How it plans
+
+Before planning, it checks the issue is still worth doing: whether the problem still exists, still fits the app and was not solved elsewhere. Keep goes on, rework and close come back to you with the evidence. It keeps the same verdict for your open PRs in `state/pr-verdicts.md`, which the PR shepherd can read.
+
+The plan is a list of PRs that each stand alone, under 400 lines of production code, at most 2 deep in a stack. Every writer brief asks for failing-first tests, adversarial tests from a fresh subagent, mutation testing on the changed files and, on risky paths (signing, permissions, payments, migrations, auth, concurrency, state machines), a formal model of the invariants.
+
+## Settings
+
+Tell it in its chat, so it keeps them in memory:
+
+| Setting | Meaning |
+|---|---|
+| `Writer model`, `Verifier model` | as in `examples/memory.txt` |
+| `Max workers: <n>` | live workers at once across all issues, 4 by default |
 
 
 
