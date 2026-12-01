@@ -50,7 +50,17 @@ The shepherd also sends the reviewer a question per PR with the threads it judge
 
 ## Permissions
 
-It starts by committing fixes only in its own clone. To widen that, add to your copy of the prompt any of: "My owner allowed pushing my fix commits", "My owner allowed replying to and resolving the threads I fixed", "My owner allowed resolving the threads I proved invalid", "My owner allowed marking a draft PR ready for review".
+It starts by committing fixes only in its own clone. To widen that, add to your copy of the prompt any of: "My owner allowed pushing my fix commits", "My owner allowed replying to and resolving the threads I fixed", "My owner allowed resolving the threads I proved invalid", "My owner allowed marking a draft PR ready for review", "My owner allowed answering review bodies and comments and re-requesting review", "My owner allowed correcting false lines of the PR description", "My owner allowed follow-up PRs for feedback left after a merge".
+
+## Settings
+
+Lines in the automation prompt:
+
+| Line | Meaning |
+|---|---|
+| `Allowed reviewers: @a, @b` | whose feedback it acts on, besides yours. Anyone else, bots included, is listed in the report and left alone. Without the line, any person counts. |
+| `Repos: <owner/repo>, ...` | where a scheduled run looks for your pull requests |
+| `Approvals required: <n>` | after this many approvals on the head, new points are follow-ups. Defaults to the repo's branch protection. |
 
 
 ## Without the Orca GitHub app
