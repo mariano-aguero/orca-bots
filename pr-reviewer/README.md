@@ -51,7 +51,13 @@ Without `in=`, every push to any open PR where the Orca GitHub app is installed 
 
 ## Resolving threads
 
-The bot starts read-only. To let it reply to and resolve your review threads once it proved the fix, change the last line of your copy of the prompt to: "My owner allowed resolving review threads whose fix I proved, as .claude/skills/pr-review-standard/rereview.md says; that is the only thing allowed on GitHub. Never approve." It never approves.
+The bot starts read-only. To let it reply to and resolve your review threads once it proved the fix, change the last line of your copy of the prompt to: "My owner allowed resolving review threads whose fix I proved, as .claude/skills/pr-review-standard/rereview.md says; that is the only thing allowed on GitHub. Never approve." Approving is a separate opt-in, below.
+
+## Rounds and approving
+
+One full review per PR, then only the new range at `Should` or higher, at most 2 rounds. A third round, and findings outside the diff, go to one non-blocking tracker issue linked once in the PR. Minor points stay in the report. Mutation testing and formal verification run on risky paths; every PR gets the adversarial implementation and a blind refuter that must show evidence to drop a finding.
+
+Approving stays off. To let it approve once every finding it raised is proven fixed or conceded, with no `Must` and green CI, add to your prompt: "My owner allowed approving, as rereview.md says". To let it answer pushback in its own threads, add: "My owner allowed replying to pushback in my threads". `Allowed reviewers: @a, @b` limits whose pushback it answers.
 
 ## Comment prefixes
 
@@ -59,7 +65,6 @@ The bot starts read-only. To let it reply to and resolve your review threads onc
 |---|---|
 | `Must:` | Blocks the merge: a bug, a security issue, data loss, or the task is not met |
 | `Should:` | A real problem that does not block |
-| `Nit:` | Minor, optional |
 | `Optional:` | An alternative worth considering |
 | `Question:` | The intent is unclear |
 | `FYI:` | Context, no action needed |
