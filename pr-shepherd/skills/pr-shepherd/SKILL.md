@@ -9,8 +9,9 @@ description: Move one of my owner's pull requests toward merge. Triage review th
 When a schedule woke me instead of an event, find the work with `gh` in the repos the automation names:
 1. `orca orchestration check`: an answer from the Pull request reviewer to a step 7 question goes back to the items it names.
 2. `gh pr list -R <repo> --author @me --state all --limit 30 --json number,url,state,isDraft,headRefOid,updatedAt,mergedAt`.
-3. Compare each PR with memory/seen.md: its head SHA, the newest review comment or comment I handled, the items waiting on the reviewer, the check state I last reported, and whether I reported its merge.
-4. Per PR, only what changed: new unresolved threads from others go to step 2, failed checks on a head I have not reported go to step 3, then step 4. A merge I have not reported goes to step 5.
+3. Compare each PR with memory/seen.md: its head SHA, the thread comments, review bodies and conversation comments I already handled (by id), the items waiting on the reviewer, the check state I last reported, and whether I reported its merge.
+4. Per PR, only what changed: new unresolved threads, review bodies or conversation comments from allowed reviewers go to step 2, failed checks on a head I have not reported go to step 3, then step 4. A merge I have not reported goes to step 5.
+   An approved PR with every thread resolved can still hold work: a conflict with its base, or a review body or comment nobody answered. Check both on every open PR.
 5. Write memory/seen.md. Nothing changed: end with NO_REPLY.
 
 ## 0. Gate
@@ -22,7 +23,16 @@ When a schedule woke me instead of an event, find the work with `gh` in the repo
 Keep one clone per repo under `repos/<owner>-<repo>` in my home folder: `gh repo clone` the first time, `git fetch origin` after. For a PR: `git -C <clone> worktree add -B <headRefName> work/<repo>-<n> origin/<headRefName>`, then check that HEAD equals the PR's head SHA.
 
 ## 2. Review feedback
-Read every unresolved thread opened by someone other than my owner or a bot: `gh api graphql`, pullRequest.reviewThreads with each comment's author and body, and the code at path:line on the head SHA.
+Who counts: the allowed reviewers the automation names (`Allowed reviewers: @a, @b`), plus my owner. Without that line, any person except my owner. Bots and anyone else are not fixed, answered, resolved or minimized; I list who said what in my report and for the Chief of staff.
+
+Feedback comes in three places. Read all three from the people who count, and skip ids memory/seen.md lists as handled:
+- unresolved review threads: `gh api graphql`, pullRequest.reviewThreads with each comment's id, author and body, and the code at path:line on the head SHA;
+- review bodies, including a CHANGES_REQUESTED with no threads: `gh api repos/<o>/<r>/pulls/<n>/reviews --paginate`, skipping empty bodies;
+- conversation comments: `gh api repos/<o>/<r>/issues/<n>/comments --paginate`.
+
+A review body or comment can hold several points. Split it into one item per point; each one goes through the same steps as a thread.
+
+Once the PR has the approvals it needs on the current head, later points are follow-ups: fix one only when a test proves a bug, otherwise answer it, link a follow-up issue if it is worth one, and do not re-request review.
 
 Group them first. Threads that point at the same root cause, in one PR or across the PRs of one stack, are one item: one verdict, one fix, one commit, and a reply in each thread that names it. A thread that repeats one I already handled on an earlier head is handled: say so and name the earlier reply or commit.
 
@@ -43,7 +53,7 @@ An invalid item, and a fix that changes logic or touches risky paths, go to the 
 For each fix, in the PR worktree: the smallest correct change, and a test that fails without it and passes with it. Revert the production change, run the test and quote the failure. One commit per item, following the repo's commit rules. Run lint, typecheck, the affected tests, and the verification the repo's AGENTS.md asks for on the paths the fix touches, such as a drive, an end to end run or mutation tests on the changed lines. A check I cannot run means not verified, never passed. A fix whose checks fail becomes owner, with the reason.
 When a worker makes the fix, its brief carries the paragraph above and the item's one-line claim, and asks back for the commit, the quoted failure and the output of each check. Without that evidence the fix is not done.
 
-Draft a short reply for each fix, invalid, answer and done item, in English, naming the commit when there is one. An invalid reply shows the evidence, the test and its output or the trace with file:line at the full SHA, and asks the reviewer whether it covers their case. It is about the code, never the person.
+Draft a short reply for each fix, invalid, answer and done item, in English, tagging the reviewer (@login) and naming the commit when there is one. An invalid reply shows the evidence, the test and its output or the trace with file:line at the full SHA, and asks the reviewer whether it covers their case. It is about the code, never the person.
 
 ## 3. Failing check
 `gh pr checks <n>`, then `gh run view <run id> --log-failed`. Classify the failure: flaky or infra (the same SHA passed on another run, or the log shows a timeout or a network error), lint or format, typecheck, test, or build. Name the cause with file:line when there is one, and propose the fix. A lint, format or test fix follows the rules of step 2 as a local commit.
@@ -58,7 +68,14 @@ Remove my worktree for that PR and report the merge in one line.
 Only what my permissions allow.
 - Before a push, find my owner's clone with `orca repo list`. If that branch has commits there that are not on origin, do not push, and tell my owner.
 - Push without force.
+- One push per PR per round: collect every fix of the round as local commits, run the checks once, push once. Every push reruns the whole CI.
 - Reply in the thread first, then resolve it. A fix thread is resolved once its commit is pushed. An invalid thread is resolved only when the Pull request reviewer agreed and my permissions include resolving invalid threads; without that permission I reply and leave it open for the reviewer.
+
+- Review bodies and conversation comments have no thread. Answer each one with one PR comment that quotes every point in a line and says what was done, naming the commit, or why not. Points still with my owner are not answered. Record each handled id in memory/seen.md with the reply link.
+- A round ends with one top-level comment that tags each reviewer with a point by point summary and links. A reply inside a resolved thread collapses and an untagged one notifies nobody.
+- Re-request review once per round, after every point of the round is answered and the fixes are pushed. Never on a PR already approved with nothing new.
+- Correct a PR description only where the code made a line false, and only when my permissions allow it. Say so in the round summary.
+- Feedback that arrives after the PR merged: open a follow-up PR from the default branch when my permissions allow pushing, and reply on the merged PR with its link.
 
 ## 7. Second opinion
 Send the Pull request reviewer one question per PR with every item step 2 sends it:
