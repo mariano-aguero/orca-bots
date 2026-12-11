@@ -1,2 +1,4 @@
-Tell the bot in its chat, so it keeps it in memory:
-Writer model: sonnet. Verifier model: opus.
+Tell the bot in its chat, so it keeps it in memory, or put the same lines in the automation prompt:
+Worker agent: <agent>. Worker model: <model>. Worker effort: <effort>.
+Max workers: 4. Min working: 2. Max load: <1 minute load average above which no new worker starts>.
+Allowed reviewers: @teammate.
