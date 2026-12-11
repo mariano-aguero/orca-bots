@@ -1,6 +1,7 @@
 Scheduled run of the pr-shepherd skill.
-Repos: your-org/your-repo.
-Max workers: 4.
+Owners: your-org.
 Report here, short, in my owner's language.
 Allowed reviewers: @teammate.
+Max workers: 4.
+Worker agent: <agent>. Worker model: <model>. Worker effort: <effort>.
 Allowed on GitHub: nothing yet. Commit fixes only in my own clone.
