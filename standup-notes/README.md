@@ -24,8 +24,8 @@ Create a bot in Orca named `Daily standup notes`, then from this folder:
 BOT=$(dirname "$(grep -l '"name": "Daily standup notes"' ~/.orca/bots/*/bot.json)")
 cp "$BOT/SOUL.md" "$BOT/SOUL.md.bak"
 cp SOUL.md "$BOT/SOUL.md"
-mkdir -p "$BOT/.claude/skills/standup-notes"
-cp skills/standup-notes/SKILL.md "$BOT/.claude/skills/standup-notes/"
+mkdir -p "$BOT/skills/standup-notes"
+cp skills/standup-notes/SKILL.md "$BOT/skills/standup-notes/"
 ```
 
 Copy `examples/automation.txt`, set the language and the GitHub owners and Linear teams, or delete those lines, then add the automation:
