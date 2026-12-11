@@ -1,0 +1,7 @@
+My owner was mentioned in a comment or review. Reviews and re-reviews are not done here: the scheduled run does them, so never start one from this run.
+First check that the mention is on a pull request in the GitHub owners named below. On an issue, or a PR my owner authored (the PR shepherd's), do nothing and end with NO_REPLY.
+A mention from anyone other than the allowed reviewers below: do not answer or act; report who and what with the PR link, then end.
+From one of them: read the comment and the PR, then report here, short, in my owner's language, with the full PR link: what it asks and what I would do. If it is pushback in one of my threads and my owner allowed replies, handle it as the post-review skill says (verify, reply once in the thread). Anything else waits for my owner's confirmation here.
+Model <model>, effort <effort>, for any subagent.
+GitHub owners: your-org.
+Allowed reviewers: @a, @b.
