@@ -1,0 +1,43 @@
+#!/bin/sh
+# Requests the reviewers a PR needs, only the ones not yet requested, not
+# already reviewing and not its author. Who reviews what lives in a config
+# file (REVIEWERS_CONF, or reviewers.conf next to this script):
+#   repo <repo name or *> <login> [<login> ...]   reviewers for every PR there
+#   path <repo name> <glob> <login>               one more when a file matches
+# The first repo line that matches wins; * in a glob also crosses /.
+# Usage: reviewers <owner/repo> <pr> [--dry-run]
+set -eu
+[ $# -ge 2 ] || { echo "usage: reviewers <owner/repo> <pr> [--dry-run]" >&2; exit 2; }
+repo=$1; pr=$2; dry=${3:-}
+name=${repo#*/}
+conf=${REVIEWERS_CONF:-$(cd "$(dirname "$0")" && pwd)/reviewers.conf}
+[ -r "$conf" ] || { echo "reviewers: no config at $conf" >&2; exit 2; }
+
+want=$(awk -v n="$name" '$1 == "repo" && ($2 == n || $2 == "*") { $1 = $2 = ""; print; exit }' "$conf")
+
+# One more reviewer per path rule whose glob matches a changed file.
+rules=$(awk -v n="$name" '$1 == "path" && $2 == n { print $3, $4 }' "$conf")
+if [ -n "$rules" ]; then
+  files=$(gh pr view "$pr" -R "$repo" --json files -q '.files[].path')
+  set -f
+  extra=$(printf '%s\n' "$rules" | while read -r glob login; do
+    printf '%s\n' "$files" | while IFS= read -r file; do
+      # shellcheck disable=SC2254 # the pattern is meant to glob
+      case $file in ($glob) echo "$login"; echo "path $glob: $file" >&2; break ;; esac
+    done
+  done | sort -u)
+  set +f
+  want="$want $extra"
+fi
+
+have=$(gh pr view "$pr" -R "$repo" --json reviewRequests,reviews,author \
+  -q '[.reviewRequests[].login, .reviews[].author.login, .author.login] | unique | .[]')
+missing=""
+for u in $want; do
+  echo "$have" | grep -qx "$u" || case " $missing " in (*" $u "*) ;; (*) missing="$missing $u" ;; esac
+done
+if [ -z "$missing" ]; then echo "reviewers ok:$want"; exit 0; fi
+list=$(echo $missing | tr ' ' ',')
+if [ "$dry" = "--dry-run" ]; then echo "would request: $list"; exit 0; fi
+gh pr edit "$pr" -R "$repo" --add-reviewer "$list" >/dev/null
+echo "requested: $list"

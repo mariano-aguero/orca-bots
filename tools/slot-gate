@@ -1,0 +1,32 @@
+#!/bin/sh
+# Says yes or no to a new worker under a cap of live workers shared by several
+# bots. Live means an agent in state "working" in a workspace of one of them
+# (bot home folders excluded).
+#   SLOT_CAP     the shared cap, 4 by default
+#   SLOT_BOTS    comma-separated bot names that share it; empty means every bot
+#   SLOT_LIMITS  per-bot caps inside it, as "Name=1,Other name=2"
+#   SLOT_BOT     the bot asking, so its own limit applies
+# Prints "yes <live>/<cap> (...)" and exits 0, or "no ..." and exits 1.
+set -eu
+"${ORCA_CLI_COMMAND:-orca}" worktree ps --since 24h --json | \
+  CAP="${SLOT_CAP:-4}" BOTS="${SLOT_BOTS:-}" LIMITS="${SLOT_LIMITS:-}" ME="${SLOT_BOT:-}" python3 -I -c '
+import json, os, sys
+r = json.load(sys.stdin)["result"]
+cap = int(os.environ["CAP"])
+bots = [b.strip() for b in os.environ["BOTS"].split(",") if b.strip()]
+limits = dict((k.strip(), int(v)) for k, v in
+              (p.split("=", 1) for p in os.environ["LIMITS"].split(",") if "=" in p))
+per = {b: 0 for b in bots}
+for w in r["worktrees"]:
+    bot = w.get("bot")
+    if w.get("botHome") or not bot or (bots and bot not in per):
+        continue
+    per[bot] = per.get(bot, 0) + sum(1 for a in w.get("agents", []) if a.get("state") == "working")
+live = sum(per.values())
+me = os.environ["ME"]
+ok = live < cap and not (me in limits and per.get(me, 0) >= limits[me])
+detail = ", ".join(f"{b} {n}" for b, n in per.items())
+verdict = "yes" if ok else "no"
+print(f"{verdict} {live}/{cap} ({detail})")
+sys.exit(0 if ok else 1)
+'

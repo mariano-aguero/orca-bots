@@ -1,0 +1,29 @@
+#!/bin/sh
+# Lists your open PRs whose base is not the repo default branch, and flags
+# those whose base PR already merged or closed: they must be retargeted to the
+# default branch, merged with it (never rebased) and rechecked before anyone
+# calls them ready. Usage: stack-check <owner/repo> [...], or the repos in
+# STACK_REPOS (space-separated). Exit 1 if any RETARGET.
+repos="$*"
+[ -z "$repos" ] && repos="${STACK_REPOS:-}"
+[ -z "$repos" ] && { echo "usage: stack-check <owner/repo> [...], or set STACK_REPOS" >&2; exit 2; }
+check_repo() {
+  r=$1
+  def=$(gh repo view "$r" --json defaultBranchRef --jq .defaultBranchRef.name) || return
+  gh pr list -R "$r" --state open --author @me --limit 200 \
+    --json number,baseRefName --jq ".[] | select(.baseRefName != \"$def\") | \"\(.number) \(.baseRefName)\"" |
+  while read -r n base; do
+    st=$(gh pr list -R "$r" --state all --head "$base" --limit 1 --json number,state --jq '.[0] | "\(.number) \(.state)"')
+    case "$st" in
+      (*MERGED|*CLOSED) echo "RETARGET $r#$n: base $base (PR $st) -> $def" ;;
+      ("") echo "RETARGET $r#$n: base $base has no PR -> $def" ;;
+      (*) echo "ok $r#$n waits on $r#${st% *} (base $base)" ;;
+    esac
+  done
+}
+tmp=$(mktemp)
+for r in $repos; do check_repo "$r"; done | tee "$tmp"
+grep -q '^RETARGET' "$tmp"; rc=$?
+rm -f "$tmp"
+[ $rc -eq 0 ] && exit 1
+exit 0
