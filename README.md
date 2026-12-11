@@ -1,7 +1,7 @@
 # orca-bots
 
 [![Orca](https://img.shields.io/badge/built%20for-Orca-1f6feb)](https://github.com/stablyai/orca)
-[![Bots](https://img.shields.io/badge/bots-9-8250df)](#bots)
+[![Bots](https://img.shields.io/badge/bots-10-8250df)](#bots)
 [![Last commit](https://img.shields.io/github/last-commit/mariano-aguero/orca-bots)](https://github.com/mariano-aguero/orca-bots/commits/main)
 [![License: MIT](https://img.shields.io/github/license/mariano-aguero/orca-bots?color=green)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/mariano-aguero/orca-bots?style=flat)](https://github.com/mariano-aguero/orca-bots/stargazers)
@@ -12,15 +12,16 @@ Bots for [Orca](https://github.com/stablyai/orca), ready to install. Each one do
 
 | Bot | Starts on | What it does | Writes |
 |---|---|---|---|
-| [Pull request reviewer](pr-reviewer/) | A review request, a mention or new commits | Checks the PR against its task, verifies it by running the code, and drafts validated inline comments with suggested fixes | Nothing until you allow it |
-| [Garbage collector](garbage-collector/) | A schedule | Removes useless comments and proven dead code and tests, one small PR per app | PRs against an integration branch, never merged |
+| [Pull request reviewer](pr-reviewer/) | A schedule that finds review requests and new commits, and mentions | Checks the PR against its task, verifies it by running the code with checks scaled to its risk, and drafts validated inline comments with suggested fixes, one review at a time | Nothing until you allow it |
+| [Gardener](gardener/) | A weekly and a monthly schedule | Removes useless comments, proven dead code, legacy APIs and obsolete tests in small PRs, and once a month audits each layer of a repo's safety net | PRs against an integration branch, never merged; the audit is a report |
 | [Daily standup notes](standup-notes/) | A weekday schedule | Writes Yesterday / Today / Blockers from your Orca workspaces, pull requests and Linear issues | Nothing |
-| [PR shepherd](pr-shepherd/) | A review, comment, failing check or merge on your own PR | Sorts review threads, prepares fixes with tests in its own clone, diagnoses failing checks, says when a PR is ready | Local commits until you allow pushes |
+| [PR shepherd](pr-shepherd/) | A schedule, or a review, comment, failing check or merge on your own PR | Sorts review points, fixes them in workers with failing-first tests, diagnoses failing checks, keeps stacks and the default branch green, says when a PR is ready | Local commits until you allow pushes |
 | [Chief of staff](chief-of-staff/) | A weekday schedule, morning and evening | One plan from your issues, reviews, PRs, meetings and the other bots, and hands approved work to the right bot | Hand-offs and issues you approve |
-| [Eng lead](eng-lead/) | A hand-off | Plans an issue, waits for your OK, runs a writer and a verifier worker | Draft PRs |
+| [Eng lead](eng-lead/) | A hand-off | Has a worker check the issue is still worth doing and write a spec of standalone PRs, waits for your OK, then keeps workers busy writing them, with a fresh verifier on risky paths | Draft PRs |
 | [Ops watch](ops-watch/) | A schedule and failed checks | Reports new production and staging problems with their likely cause, and drafts the issue | Issues you approve |
 | [PR backlog](pr-backlog/) | A weekly schedule | Triages the open PRs nobody is moving, dependency bumps included, and proposes merge, review, rebase or close for each | Merges and closes you say yes to |
-| [Researcher](researcher/) | A question in chat or Linear, a weekly and a daily schedule | Answers from primary sources, analyzes data, measures what a release or spec change means for your projects, and diffs the pages you name | Reports in its own folder |
+| [Researcher](researcher/) | A question in chat or Linear, a weekly and a daily schedule | Answers from primary sources, analyzes data, measures what a release or spec change means for your projects, diffs the pages you name, and drafts team write-ups and issues | Reports in its own folder, drafts you approve |
+| [Disk Cleaner](disk-cleaner/) | A daily schedule | Frees disk space on a Mac by removing caches and stale build output that can be downloaded or rebuilt again | Nothing but the caches its script lists |
 
 ## Layout
 
@@ -40,6 +41,7 @@ The soul stays short and stable. The procedure lives in the skill, so it can imp
 
 - `tools/pr-classify/`: a read-only classifier that says whether each of your open pull requests is ready, blocked or waiting, with the reasons. The PR shepherd, the Chief of staff and the Eng lead use it as their one definition of ready. Its README has the config.
 - `tools/gh-changed.sh`: a precheck for scheduled automations. It runs a read-only command and lets the run start only when the output changed, so a bot that polls GitHub with `gh` costs nothing when there is nothing new.
+- `tools/slot-gate`, `tools/stack-check`, `tools/reviewers` and `tools/weakened-check`: a worker cap shared by the bots, a check for stacked PRs whose base already merged, per-repo reviewer requests from a config file, and a pre-push check that blocks weakened tests without your OK. `tools/README.md` has their settings and install.
 - `tools/automation-gate.sh`: a precheck that skips a scheduled run when the machine's load is over a threshold, or when the same automation already started within a gap. Chain it before `gh-changed.sh`:
 
   ```sh
@@ -67,7 +69,7 @@ New automations get a free minute and the gate too.
 Every bot does its GitHub work with `gh`, so it needs `gh` installed and signed in as you. The Orca GitHub app is optional: with it, GitHub events wake the bots; without it, they run on a schedule and find the work with `gh`. Use one or the other for a bot, not both.
 
 1. Create the bot in Orca.
-2. Copy its `SOUL.md` and its skill into `~/.orca/bots/<bot>/`, as its README shows.
+2. Copy its `SOUL.md` and its skills into `~/.orca/bots/<bot>/`, as its README shows.
 3. Add the event or schedule that wakes it.
 4. Optional: pin the bot's model and effort in `$BOT/.claude/settings.json`, so every run and every worker it starts uses them:
 

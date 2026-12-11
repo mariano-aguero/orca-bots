@@ -44,7 +44,7 @@ orca automations create --bot "Chief of staff" --name "End of day" \
   --prompt "$(cat examples/automation-evening.txt)"
 ```
 
-It reads Linear and Granola through a connector or the MCP servers of your Claude Code. Hand-offs go to the bots named `Eng lead` and `PR shepherd` in this repo, through Orca mail.
+It reads Linear and Granola through a connector or the MCP servers your agent setup has. Hand-offs go to the bots named `Eng lead` and `PR shepherd` in this repo, through Orca mail.
 
 ## Flow watch and metrics
 
