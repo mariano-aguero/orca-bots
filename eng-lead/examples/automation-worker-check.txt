@@ -1,9 +1,14 @@
-Hourly worker check. Run `orca bot work list` and, for every worker that is idle, stopped without a report, or whose last output says it is waiting:
+Hourly worker check. This is a backstop; the next job normally starts when a worker reports. Run `orca bot work list` and `orca bot item list`, and for every worker that is idle, stopped without a report, or whose last output says it is waiting:
 1. Read its last output with `orca orchestration worker-read --dispatch <id>`.
-2. Waiting on my owner: confirm the exact question or commands already reached my owner. If not, send them now.
+2. Waiting on my owner: confirm the exact question or commands already reached my owner. If not, send them now and put them on the item as Needs you.
 3. Waiting on another bot: confirm the ask was sent to that bot. If not, send it now.
 4. Waiting on something already done (a push that landed, a PR that merged): tell the worker to continue.
 5. Stuck for over 20 minutes on a hung tool or a stale lock: nudge it, and if it does not move, stop and resume it.
-6. Already reported but still live: end its session with `orca orchestration worker-stop --dispatch <id>`, never mid-push.
-7. A free slot and a job in state/worker-queue.txt: start the job and remove its line.
+6. Already reported, or only waiting on review while it holds a slot: end its session with `orca orchestration worker-stop --dispatch <id>`, never mid-push.
+7. Free slots (skill worker-brief, Slots) and jobs in state/worker-queue.txt: start jobs until at least `Min working` of my workers are actually working, and remove each started line.
+8. Stacked PRs: run the check in skill worker-result, Stacked PRs.
+Settings for this run:
+Max workers: 4. Min working: 2.
+Allowed reviewers: @teammate.
+Allowed on GitHub: draft PRs only.
 Never print secrets. Nothing to do: end with exactly NO_REPLY. Otherwise one short line per action taken, in my owner's language.
