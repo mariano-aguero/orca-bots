@@ -11,7 +11,8 @@ An Orca bot that runs your health checks on a schedule and reads failed check ru
 ## Files
 
 - `SOUL.md`: who the bot is, what wakes it and what it may never do.
-- `skills/ops-check/SKILL.md`: the procedure. Scheduled run, failed check run, report and issue.
+- `skills/ops-check/SKILL.md`: the procedure. Where to look, scheduled run, failed check run and report.
+- `skills/ops-issue/SKILL.md`: drafting an issue, asking for your OK, and creating it in Linear or GitHub without duplicates.
 - `examples/automation-schedule.txt` and `examples/automation-check.txt`: the automation prompts.
 
 ## Install
@@ -22,8 +23,8 @@ Create a bot in Orca named `Ops watch`, then from this folder:
 BOT=$(dirname "$(grep -l '"name": "Ops watch"' ~/.orca/bots/*/bot.json)")
 cp "$BOT/SOUL.md" "$BOT/SOUL.md.bak"
 cp SOUL.md "$BOT/SOUL.md"
-mkdir -p "$BOT/.claude/skills/ops-check"
-cp skills/ops-check/SKILL.md "$BOT/.claude/skills/ops-check/"
+mkdir -p "$BOT/skills"
+cp -R skills/* "$BOT/skills/"
 ```
 
 Name your health check in `examples/automation-schedule.txt`, a skill or a command, then add the automations. The second one needs GitHub connected to the bot:
