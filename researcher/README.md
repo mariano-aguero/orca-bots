@@ -12,6 +12,12 @@ An Orca bot that researches for you. It answers questions from primary sources, 
 
 - `SOUL.md`: who the bot is, its settings, its permissions and what it may never do.
 - `skills/research/SKILL.md`: the procedure. Research, data analysis, feature impact, weekly watch, page watch, its clones and the report format.
+- `skills/team-writeup/SKILL.md`: a doc for the team built from the sources, with the checks it passes before publishing as a draft.
+- `skills/linear-issue-draft/SKILL.md`: the text of a Linear issue from meetings, docs and threads, for your OK; it never creates the issue.
+- `skills/ci-benchmark/SKILL.md`: a project's CI and testing, what is really enforced, against the team's shared CI rules and top-tier peers.
+- `skills/slack-followup-audit/SKILL.md`: work you delivered on Slack after someone asked, and what became of it: closed, in progress or dangling.
+- `skills/handoff-from-bot/SKILL.md`: answering a job or a question from another bot, without duplicating work already done.
+- `skills/task-intake/SKILL.md` and `skills/correction-ladder/SKILL.md`: how a task starts, what every worker spec carries, and how a correction is fixed at the highest level that applies.
 - `examples/settings.md`: the settings file, with your projects, specs, packages and pages.
 - `examples/automation-weekly.txt`, `examples/automation-pages.txt`: the automation prompts.
 
@@ -23,8 +29,8 @@ Create a bot in Orca named `Researcher`, then from this folder:
 BOT=$(dirname "$(grep -l '"name": "Researcher"' ~/.orca/bots/*/bot.json)")
 cp "$BOT/SOUL.md" "$BOT/SOUL.md.bak"
 cp SOUL.md "$BOT/SOUL.md"
-mkdir -p "$BOT/.claude/skills/research" "$BOT/memory"
-cp skills/research/SKILL.md "$BOT/.claude/skills/research/"
+mkdir -p "$BOT/skills" "$BOT/memory"
+cp -R skills/* "$BOT/skills/"
 cp examples/settings.md "$BOT/memory/settings.md"
 ```
 
