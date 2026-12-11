@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// Block a push that weakens verification without an owner OK.
+// Usage: weakened-check <repo path> <base ref>
+// Compares <base>...HEAD plus the working tree. Exit 0 clean or approved,
+// 1 weakened, 2 usage or git error.
+// An owner OK is a file approvals/<repo name>__<branch>.txt next to this
+// script, written by Eng lead or PR shepherd after the owner says yes. Its
+// first line is the reason; the PR description must carry the same line,
+// starting "Verification change approved by owner:".
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const [repo, base] = process.argv.slice(2);
+if (!repo || !base) {
+  console.error('usage: weakened-check <repo path> <base ref>');
+  process.exit(2);
+}
+const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+
+// Unified diff of every file against the merge base, one entry per file.
+function fileDiffs() {
+  let mergeBase;
+  try {
+    mergeBase = git('merge-base', base, 'HEAD').trim();
+  } catch {
+    console.error(`weakened-check: no merge base between ${base} and HEAD in ${repo}`);
+    process.exit(2);
+  }
+  const raw = git('diff', '--no-color', '--no-ext-diff', '-U0', '-M', mergeBase);
+  const files = [];
+  for (const chunk of raw.split(/^diff --git /m).slice(1)) {
+    const path = chunk.match(/^\+\+\+ b\/(.+)$/m)?.[1] ?? chunk.match(/^--- a\/(.+)$/m)?.[1];
+    if (!path) continue;
+    const oldPath = chunk.match(/^--- a\/(.+)$/m)?.[1];
+    const status = /^new file mode/m.test(chunk) ? 'added' : 'modified';
+    const patch = chunk.slice(chunk.search(/^@@/m) >= 0 ? chunk.search(/^@@/m) : chunk.length);
+    files.push({ path, oldPath, status, patch, mergeBase });
+  }
+  return files;
+}
+
+// Both sides of a file, so a line is judged with the strings around it.
+function sources(file) {
+  const read = (fn) => {
+    try {
+      return fn();
+    } catch {
+      return '';
+    }
+  };
+  return {
+    '+': read(() => readFileSync(join(repo, file.path), 'utf8')),
+    '-': file.oldPath ? read(() => git('show', `${file.mergeBase}:${file.oldPath}`)) : '',
+  };
+}
+
+// Source with string, template and comment text blanked, one entry per line.
+// Code inside ${...} stays, so a call there still counts.
+function codeLines(src) {
+  let out = '';
+  const stack = ['code'];
+  const depth = [];
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    const n = src[i + 1];
+    const mode = stack[stack.length - 1];
+    const keep = (ch) => (out += ch);
+    const blank = (ch) => (out += ch === '\n' ? '\n' : ' ');
+    if (mode === 'code') {
+      if (c === '/' && n === '/') stack.push('line');
+      else if (c === '/' && n === '*') stack.push('block');
+      else if (c === '"' || c === "'") stack.push(c);
+      else if (c === '`') stack.push('`');
+      else if (c === '}' && depth.length && depth[depth.length - 1] === 0) {
+        depth.pop();
+        stack.pop();
+        blank(c);
+        continue;
+      } else if (depth.length && (c === '{' || c === '}')) depth[depth.length - 1] += c === '{' ? 1 : -1;
+      if (stack[stack.length - 1] === 'code') keep(c);
+      else blank(c);
+      continue;
+    }
+    if (mode === 'line') {
+      if (c === '\n') stack.pop();
+      blank(c);
+      continue;
+    }
+    if (mode === 'block') {
+      if (c === '*' && n === '/') {
+        stack.pop();
+        blank(c);
+        blank(n);
+        i++;
+        continue;
+      }
+      blank(c);
+      continue;
+    }
+    if (c === '\\') {
+      blank(c);
+      if (n !== undefined) blank(n);
+      i++;
+      continue;
+    }
+    if (mode === '`' && c === '$' && n === '{') {
+      stack.push('code');
+      depth.push(0);
+      blank(c);
+      blank(n);
+      i++;
+      continue;
+    }
+    if (c === mode || (c === '\n' && mode !== '`')) stack.pop();
+    blank(c);
+  }
+  return out.split('\n');
+}
+
+function changedLines(patch) {
+  const lines = [];
+  let old = 0;
+  let now = 0;
+  for (const line of patch.split('\n')) {
+    const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+    if (hunk) [old, now] = [Number(hunk[1]), Number(hunk[2])];
+    else if (line[0] === '-') lines.push({ sign: '-', line: old++, text: line.slice(1) });
+    else if (line[0] === '+') lines.push({ sign: '+', line: now++, text: line.slice(1) });
+  }
+  return lines;
+}
+
+// Test code without string literals and line comments.
+const code = (line) => line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').replace(/\/\/.*/, '');
+const SRC = '(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)';
+const TEST_FILE = new RegExp(`(?:\\.(?:test|spec)\\.[^/]+$|(?:^|/)(?:test|tests|__tests__)/.+\\.${SRC}$)`);
+const THRESHOLD_FILE = new RegExp(`(?:^|/)(?:stryker[^/]*\\.(?:json|${SRC})|(?:vitest|vite|jest)\\.config\\.(?:json|${SRC}))$`);
+const MODEL_FILE = /\.(?:tla|cfg|matrix)$/;
+const MUTATIONS_FILE = /\.mutations$/;
+const THRESHOLD = /\b(high|low|break|lines|functions|branches|statements)["']?\s*:\s*(null|\d+(?:\.\d+)?)/g;
+const PROPERTY_LINE = /\b(?:INVARIANTS?|PROPERT(?:Y|IES))\b/;
+const MODEL_COMMENT = /^\s*(?:\\\*|#)/;
+
+// A deleted invariant or property line counts unless every name on it comes back.
+function droppedProperties(lines) {
+  const listed = (sign) => lines.filter((l) => l.sign === sign && PROPERTY_LINE.test(l.text) && !MODEL_COMMENT.test(l.text));
+  const kept = new Set(listed('+').flatMap((l) => l.text.match(/\w+/g)));
+  return listed('-').filter((l) => l.text.match(/\w+/g).some((name) => !kept.has(name)));
+}
+
+function droppedMutations(lines) {
+  const headers = (sign) => lines.filter((l) => l.sign === sign && /^mutation\b/.test(l.text));
+  return headers('-').length > headers('+').length ? headers('-') : [];
+}
+
+const addedCode = (pattern) => (lines, file) => {
+  const src = file ? sources(file) : null;
+  const masked = src ? { '+': codeLines(src['+']), '-': codeLines(src['-']) } : null;
+  const text = (l) => (masked && masked[l.sign][l.line - 1] !== undefined ? masked[l.sign][l.line - 1] : code(l.text));
+  const matching = (sign) => lines.filter((l) => l.sign === sign && pattern.test(text(l)));
+  return matching('+').length > matching('-').length ? matching('+') : [];
+};
+const FOCUSED = /\b(?:it|test|describe)(?:\.concurrent)?\.(?:skip|only)\b|(?<![.\w])(?:xit|xdescribe|xtest)\s*\(|[{,]\s*(?:skip|only)\s*:\s*(?:true\b|"")/;
+const NARROWED = /\bfc\.pre\s*\(|\bfc\.(?!sample\b)\w+\(.*\)\s*\.filter\s*\(/;
+
+function loweredThresholds(lines) {
+  const values = (sign) => {
+    const byKey = new Map();
+    for (const l of lines.filter((l) => l.sign === sign)) {
+      for (const [, key, value] of l.text.matchAll(THRESHOLD)) byKey.set(key, [...(byKey.get(key) ?? []), { line: l, value }]);
+    }
+    return byKey;
+  };
+  const after = values('+');
+  return [...values('-')].flatMap(([key, olds]) =>
+    olds
+      .filter(({ value }, i) => {
+        const next = after.get(key)?.[i]?.value;
+        return value !== 'null' && (next === undefined || next === 'null' || Number(next) < Number(value));
+      })
+      .map(({ line }) => line),
+  );
+}
+
+const WEAKENINGS = [
+  { file: MODEL_FILE, find: droppedProperties, what: 'removes or changes an invariant or property' },
+  { file: MUTATIONS_FILE, find: droppedMutations, what: 'removes a mutation' },
+  { file: TEST_FILE, find: addedCode(FOCUSED), what: 'adds a skipped or focused test' },
+  { file: TEST_FILE, find: (lines, f) => (f.status === 'added' ? [] : addedCode(NARROWED)(lines, f)), what: 'narrows a property with fc.pre or a filter' },
+  { file: THRESHOLD_FILE, find: loweredThresholds, what: 'lowers or removes a threshold' },
+];
+
+function weakenings(file) {
+  const kinds = WEAKENINGS.filter((w) => w.file.test(file.path));
+  if (kinds.length === 0) return [];
+  const lines = changedLines(file.patch);
+  const hits = kinds.flatMap((w) => w.find(lines, file).map(({ line }) => ({ line, what: w.what })));
+  return [...new Set(hits.sort((a, b) => a.line - b.line).map(({ line, what }) => `${file.path}:${line} ${what}`))];
+}
+
+const hits = fileDiffs().flatMap(weakenings);
+if (hits.length === 0) {
+  console.log('weakened-check: ok');
+  process.exit(0);
+}
+let name = basename(repo.replace(/\/+$/, ''));
+try {
+  name = basename(git('config', '--get', 'remote.origin.url').trim().replace(/\.git$/, ''));
+} catch {}
+const branch = git('rev-parse', '--abbrev-ref', 'HEAD').trim();
+const approval = join(dirname(fileURLToPath(import.meta.url)), 'approvals', `${name}__${branch.replace(/\//g, '_')}.txt`);
+console.log(hits.map((h) => `  ${h}`).join('\n'));
+if (existsSync(approval)) {
+  const reason = readFileSync(approval, 'utf8').split('\n')[0].trim();
+  console.log(`weakened-check: owner approved (${reason}). The PR description needs a "Verification changes" section listing each item above with what changed and why, in plain English, and the line "Verification change approved by owner: ${reason}". Never an automatic PR comment.`);
+  process.exit(0);
+}
+console.log(`weakened-check: BLOCKED. This push weakens verification. Ask Eng lead for an owner OK; on a yes it writes ${approval}.`);
+process.exit(1);
