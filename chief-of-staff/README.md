@@ -14,6 +14,8 @@ An Orca bot that starts your day with one short plan: issues assigned to you, pu
 - `skills/triage/SKILL.md`: the procedure. Morning plan, hand-offs after your OK, and the evening report.
 - `skills/pr-status/SKILL.md`: where your PRs stand, which feedback nobody answered, and who holds each PR.
 - `tools/feedback-audit.py`: the read-only audit behind it.
+- `skills/eng-lead-handoff/SKILL.md`: what every hand-off to the Eng lead carries: spec first, a worth check, verification by risk, invariants you approve, and PRs that stand alone.
+- `skills/linear-status-sync/SKILL.md`: checks your Linear issues against the PRs behind them and proposes state changes for your OK.
 - `examples/automation-morning.txt` and `examples/automation-evening.txt`: the two automation prompts.
 - `examples/automation-flow-watch.txt`: an hourly watch that finds stalled work and hands it off.
 - `examples/automation-flow-metrics.txt`: a weekly report on how PRs flow.
@@ -26,9 +28,8 @@ Create a bot in Orca named `Chief of staff`, then from this folder:
 BOT=$(dirname "$(grep -l '"name": "Chief of staff"' ~/.orca/bots/*/bot.json)")
 cp "$BOT/SOUL.md" "$BOT/SOUL.md.bak"
 cp SOUL.md "$BOT/SOUL.md"
-mkdir -p "$BOT/.claude/skills/triage" "$BOT/.claude/skills/pr-status" "$BOT/tools"
-cp skills/triage/SKILL.md "$BOT/.claude/skills/triage/"
-cp skills/pr-status/SKILL.md "$BOT/.claude/skills/pr-status/"
+mkdir -p "$BOT/skills" "$BOT/tools"
+cp -R skills/* "$BOT/skills/"
 cp tools/feedback-audit.py "$BOT/tools/"
 ```
 

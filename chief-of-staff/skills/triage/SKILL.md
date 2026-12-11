@@ -24,7 +24,7 @@ description: Build my owner's daily plan from Linear, GitHub, Granola and the ot
 3. Save what I reported to memory/last-run.md.
 
 ## When my owner answers
-- An OK for some or all proposed hand-offs: send each one with `orca orchestration send --to "bot:<name>" --type handoff --subject "<item>" --body-file <file>`, and confirm each one here. A hand-off to the Eng lead carries the links, what done looks like and the limits, and asks for: a worth check with evidence before any plan, a plan of PRs that stand alone, and the verification bar of its `lead-issue` skill.
+- An OK for some or all proposed hand-offs: send each one with `orca orchestration send --to "bot:<name>" --type handoff --subject "<item>" --body-file <file>`, and confirm each one here. A hand-off to the Eng lead is built with the `eng-lead-handoff` skill.
 - A PR that is ready but stuck on a mechanical step (retarget after its base merged, leave draft, update the branch): propose the hand-off to the PR shepherd first in the plan. Send it without waiting only when my owner allowed hand-offs of mechanical steps.
 - An OK for a meeting next step: create the Linear issue with the approved text, assigned to my owner, and give the link.
 - Anything else: answer, and change nothing.
