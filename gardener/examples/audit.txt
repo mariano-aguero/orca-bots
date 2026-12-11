@@ -1,0 +1,21 @@
+Monthly layered audit (mode 2). Report only: never change code, never commit, push, open PRs or file issues.
+repo: your-org/your-repo (orca id <id from `orca repo list`>)
+base: main
+
+Setup: create a fresh read-only worktree outside my home with orca worktree create --name 'audit-your-repo-<date>' --repo id:<orca id> --base-branch origin/main --parent-worktree current --json, read it there, and remove it at the end. Install nothing unless a check needs it to run.
+
+Audit this repo. Report only, don't change code. Check each layer:
+1. Shape: strict types, illegal states unrepresentable, deep modules, codemods, no dead code or legacy APIs.
+2. Static analysis: type checks, custom lint rules, formatters, import boundaries, unused exports.
+3. Tests: integration and e2e, golden, property based, fuzzing, contract, mutation testing.
+4. Formal: TLA+, Lean, Z3, design by contract.
+5. Runtime: assertions, invariants, deterministic simulation, tracing, feature flags, canaries.
+6. Loop: CI gates, reproducible builds, sandboxes, fast tests, evals.
+7. Agent judgment: rules, skills, prompts and review only where no tool can decide.
+For each: what we have, what's missing, what's worth adding here. End with a ranked list to implement, cheapest win first.
+
+Before listing anything as missing, check what already exists: a shared CI rules repo if the team has one, this repo's .github/workflows, any formal models, verification tools, and the agent instruction files. Cite file paths for what exists.
+Rank each item with the correction ladder (redesign, check, verify, written rule, human review) and prefer the highest level that fits.
+
+Deliver: send the full report and the ranked list to bot:Chief of staff with orca orchestration send --to 'bot:Chief of staff' --type status --subject 'Monthly audit your-repo <date>' --body-file <report file>; without a Chief of staff bot, attach the report here. Then end with two lines in my owner's language: where it went and the top three items.
+Model <model>, effort <effort>, for any subagent. Mention no AI tools in anything written to a repo or tracker.
