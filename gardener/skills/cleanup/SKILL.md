@@ -70,6 +70,8 @@ Section 1's open PR check covers these titles too.
 
 Before opening each PR, run lint, typecheck, test and build for the affected projects. If checks fail, do not open the PR, and say why in the report.
 
+A PR under `risky` also gets mutation testing on its changed files, with every survivor killed or justified in the PR, and a refuter pass that tries to show the removal changes behavior. If the repo has a formal model of approved invariants for those files, run it too. Never weaken an existing adversarial test, mutation config or formal model to get green.
+
 ## 6. Clean up
 
 Remove the run's worktree once its branches are pushed.
