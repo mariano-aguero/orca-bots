@@ -22,8 +22,8 @@ Create a bot in Orca named `PR backlog`, then from this folder:
 BOT=$(dirname "$(grep -l '"name": "PR backlog"' ~/.orca/bots/*/bot.json)")
 cp "$BOT/SOUL.md" "$BOT/SOUL.md.bak"
 cp SOUL.md "$BOT/SOUL.md"
-mkdir -p "$BOT/.claude/skills/pr-backlog"
-cp skills/pr-backlog/SKILL.md "$BOT/.claude/skills/pr-backlog/"
+mkdir -p "$BOT/skills/pr-backlog"
+cp skills/pr-backlog/SKILL.md "$BOT/skills/pr-backlog/"
 ```
 
 Set your repos in your copy of `examples/automation.txt`, then add the weekly automation:

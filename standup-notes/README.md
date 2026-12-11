@@ -36,7 +36,7 @@ orca automations create --bot "Daily standup notes" --name "Standup notes" \
   --prompt "$(cat automation.txt)"
 ```
 
-The bot reads Linear through a Linear connector (`orca bot connectors --offer linear`) or the Linear MCP server of your Claude Code. Without either, the notes cover Orca and GitHub only.
+The bot reads Linear through a Linear connector (`orca bot connectors --offer linear`) or a Linear MCP server in your agent setup. Without either, the notes cover Orca and GitHub only.
 
 ## License
 
