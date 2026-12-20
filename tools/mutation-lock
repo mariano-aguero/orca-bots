@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs a mutation testing command while holding one of two machine-wide
+# slots: slot 1 always, slot 2 only while the 1 minute load is under
+# MUTATION_MAX_LOAD (4 per CPU by default). Waits for a free slot; a slot
+# whose holder is gone is taken over. The locks live in MUTATION_LOCK_DIR,
+# /tmp by default, the same for every worker on the machine.
+# Usage: mutation-lock <command...>
+dir=${MUTATION_LOCK_DIR:-/tmp}
+s1=$dir/orca-bots-mutation.lock
+s2=$dir/orca-bots-mutation.lock.2
+
+take() {
+  if mkdir "$1" 2>/dev/null; then echo $$ > "$1/pid"; return 0; fi
+  holder=$(cat "$1/pid" 2>/dev/null)
+  [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null && rm -rf "$1"
+  return 1
+}
+
+load_ok() {
+  if [ -r /proc/loadavg ]; then
+    cpus=$(getconf _NPROCESSORS_ONLN); load=$(cut -d' ' -f1 /proc/loadavg)
+  else
+    cpus=$(/usr/sbin/sysctl -n hw.ncpu); load=$(/usr/sbin/sysctl -n vm.loadavg | awk '{print $2}')
+  fi
+  awk -v l="$load" -v m="${MUTATION_MAX_LOAD:-$((cpus * 4))}" 'BEGIN { exit !(l < m) }'
+}
+
+while :; do
+  take "$s1" && { lock=$s1; break; }
+  load_ok && take "$s2" && { lock=$s2; break; }
+  echo "mutation-lock: both slots busy or load too high, waiting" >&2
+  sleep 30
+done
+trap 'rm -rf "$lock"' EXIT INT TERM
+"$@"

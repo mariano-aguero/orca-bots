@@ -1,0 +1,17 @@
+#!/bin/sh
+# Re-requests review from each login, then checks on GitHub that the login is
+# now in the PR's review requests. `gh pr edit --add-reviewer` can fail
+# without an error, so the check is the point. Exit 1 if any is missing.
+# Usage: rerequest <owner/repo> <pr> <login>...
+[ $# -ge 3 ] || { echo "usage: rerequest <owner/repo> <pr> <login>..." >&2; exit 2; }
+repo=$1; pr=$2; shift 2; rc=0
+for u in "$@"; do
+  gh pr edit "$pr" -R "$repo" --add-reviewer "$u" >/dev/null 2>&1 ||
+    gh api -X POST "repos/$repo/pulls/$pr/requested_reviewers" -f "reviewers[]=$u" >/dev/null 2>&1
+  if gh pr view "$pr" -R "$repo" --json reviewRequests --jq '.reviewRequests[].login' | grep -qx "$u"; then
+    echo "ok: $u requested on $repo#$pr"
+  else
+    echo "FAILED: $u not requested on $repo#$pr" >&2; rc=1
+  fi
+done
+exit $rc

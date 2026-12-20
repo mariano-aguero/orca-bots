@@ -1,0 +1,46 @@
+#!/bin/sh
+# Trims what a worker started in one workspace loads, so each of its steps
+# resends less context: the hosted connectors, the local MCP servers in
+# CONNECTORS_OFF_MCP (space separated), the plugins in CONNECTORS_OFF_PLUGINS,
+# and tools a worker should never call. It writes the workspace's
+# .claude/settings.local.json, which git must ignore there.
+# Usage: connectors-off <workspace path> [--review] [--keep-connectors] [--undo]
+#   --review           keep ReportFindings (review workers)
+#   --keep-connectors  keep the hosted connectors (a job that needs one)
+#   --undo             remove what it added; set the same CONNECTORS_OFF_* values
+# Run it before worker-start. Never on a bot home: its chat would lose the same.
+set -eu
+ws=${1:?usage: connectors-off <workspace path> [flags]}; shift
+review=false keep=false undo=false
+for a in "$@"; do case $a in
+  --review) review=true ;; --keep-connectors) keep=true ;; --undo) undo=true ;;
+  *) echo "unknown flag: $a" >&2; exit 2 ;; esac; done
+cd "$ws"
+bots=${BOTS_DIR:-$HOME/.orca/bots}
+case "$PWD/" in "$bots"/*) echo "refused: $PWD is a bot home" >&2; exit 1 ;; esac
+f=.claude/settings.local.json
+git check-ignore -q "$f" || { echo "refused: $f is not ignored by git here" >&2; exit 1; }
+[ -s "$f" ] || { mkdir -p .claude; echo '{}' > "$f"; }
+mcp=$(printf '%s\n' ${CONNECTORS_OFF_MCP:-} | jq -R . | jq -s .)
+plugins=$(printf '%s\n' ${CONNECTORS_OFF_PLUGINS:-} | jq -R . | jq -s 'map(select(. != ""))')
+t=$(mktemp)
+jq --argjson review $review --argjson keep $keep --argjson undo $undo \
+   --argjson mcp "$mcp" --argjson plugins "$plugins" '
+  ["AskUserQuestion","ScheduleWakeup","Workflow","ReportFindings"] as $tools
+  | ($mcp | map(select(. != ""))) as $mcp
+  | del(.disableClaudeAiConnectors)
+  | if .deniedMcpServers then .deniedMcpServers |= map(select(.serverName as $n | $mcp | index([$n]) | not)) else . end
+  | if .deniedMcpServers == [] then del(.deniedMcpServers) else . end
+  | if .permissions.deny then .permissions.deny -= $tools else . end
+  | if .permissions.deny == [] then del(.permissions.deny) else . end
+  | if .permissions == {} then del(.permissions) else . end
+  | reduce $plugins[] as $p (.; if .enabledPlugins then del(.enabledPlugins[$p]) else . end)
+  | if .enabledPlugins == {} then del(.enabledPlugins) else . end
+  | if $undo then . else
+      (if $keep then . else .disableClaudeAiConnectors = true end)
+      | (if $mcp == [] then . else .deniedMcpServers = ((.deniedMcpServers // []) + ($mcp | map({serverName: .}))) end)
+      | .permissions.deny = ((.permissions.deny // []) + ($tools - (if $review then ["ReportFindings"] else [] end)))
+      | reduce $plugins[] as $p (.; .enabledPlugins[$p] = false)
+    end' "$f" > "$t" && cat "$t" > "$f"
+rm -f "$t"
+cat "$f"

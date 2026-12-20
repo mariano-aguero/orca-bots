@@ -6,8 +6,25 @@
 #   SLOT_BOTS    comma-separated bot names that share it; empty means every bot
 #   SLOT_LIMITS  per-bot caps inside it, as "Name=1,Other name=2"
 #   SLOT_BOT     the bot asking, so its own limit applies
+#   SLOT_HOLD    pause file: while it exists, no new worker starts (HOLD-ALL
+#                next to this script by default)
+#   SLOT_MAX_LOAD  no new worker at or over this 1 minute load (4 per CPU
+#                by default); running workers go on
 # Prints "yes <live>/<cap> (...)" and exits 0, or "no ..." and exits 1.
 set -eu
+hold=${SLOT_HOLD:-$(cd "$(dirname "$0")" && pwd)/HOLD-ALL}
+if [ -e "$hold" ]; then echo "no: paused by $hold"; exit 1; fi
+if [ -r /proc/loadavg ]; then
+  cpus=$(getconf _NPROCESSORS_ONLN)
+  load=$(cut -d' ' -f1 /proc/loadavg)
+else
+  cpus=$(/usr/sbin/sysctl -n hw.ncpu)
+  load=$(/usr/sbin/sysctl -n vm.loadavg | awk '{print $2}')
+fi
+max_load=${SLOT_MAX_LOAD:-$((cpus * 4))}
+if ! awk -v l="$load" -v m="$max_load" 'BEGIN { exit !(l < m) }'; then
+  echo "no: 1 minute load $load, needs under $max_load"; exit 1
+fi
 "${ORCA_CLI_COMMAND:-orca}" worktree ps --since 24h --json | \
   CAP="${SLOT_CAP:-4}" BOTS="${SLOT_BOTS:-}" LIMITS="${SLOT_LIMITS:-}" ME="${SLOT_BOT:-}" python3 -I -c '
 import json, os, sys
