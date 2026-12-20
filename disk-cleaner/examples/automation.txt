@@ -1,2 +1,0 @@
-Run the disk cleanup.
-mode: clean
