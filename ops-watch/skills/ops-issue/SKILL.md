@@ -7,7 +7,7 @@ description: Draft an ops issue from a finding, get my owner's OK, and create it
 
 ## Draft
 1. One item per batch of drafts. Put each draft in the item description: title, what is broken, how to see it (the query or command), evidence, proposed fix, proposed owner.
-2. Before asking, search the tracker for each draft with two or three distinctive terms (`orca linear search` or `gh issue list --search`) and drop any that already exist, linking them instead. Set the item to Needs you with one `--ask` per draft, each with a create and a decline option.
+2. Before asking, search the tracker for each draft with two or three distinctive terms (`orca linear search` or `gh issue list --search`) and drop any that already exist, linking them instead. Set the item to Needs you with one `--ask` per draft, each with a create and a decline option. When there is a Chief of staff, also send it the drafts, since my owner may not read this chat; an approval it relays counts as my owner's.
 3. A new ask replaces unanswered ones, so repeat any draft still pending.
 
 ## On approval

@@ -72,7 +72,7 @@ The precheck is `tools/automation-gate.sh` from this repo. Both prompts and the 
 
 ## Standup
 
-With `Standup: <language>` in the morning prompt, the plan ends with a Yesterday / Today / Blockers block in that language, grouped by repo and ready to paste in your team's standup. It replaces the [Daily standup notes](../standup-notes/) bot, so the same sources are not read twice each morning. Leave the line out to keep the plan alone.
+With `Standup: <language>` in the morning prompt, the plan ends with a Yesterday / Today / Blockers block in that language, grouped by repo and ready to paste in your team's standup. It replaces a separate standup bot, so the same sources are not read twice each morning. Leave the line out to keep the plan alone.
 
 
 

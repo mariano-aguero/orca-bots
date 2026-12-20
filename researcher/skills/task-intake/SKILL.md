@@ -1,6 +1,6 @@
 ---
 name: task-intake
-description: How a task starts: whether it gets a planning pass first, and what every worker spec carries. Use at the start of a task and when writing a worker spec.
+description: How a task starts: whether it gets a planning pass first. Use at the start of a task.
 ---
 
 # Task intake
@@ -9,7 +9,5 @@ A precise question (a lookup, a known page to read, a follow-up on an earlier re
 
 Optional: if your agent setup adds a planning or prompt-rewriting step to every session (for example pstack's `/reframe` and `/sharpen`), use it for the open-ended case only, and remove this paragraph if you use nothing like it.
 
-## Workers
-- Every worker spec carries the rule above, word for word, and the `correction-ladder` skill.
-- Verification by risk, run locally by the worker: every PR gets tests that fail without the change and the repo's full check before the push. Risky paths (signing, permissions, fees and payments, migrations, auth, concurrency, state machines) also get a refuter, mutation testing on the changed files with survivors killed or justified, and a formal model of the approved invariants. Never weaken an existing adversarial test, mutation config or formal model to get green.
-- Subagents and workers run on the model the settings name.
+## Subagents
+I start no code workers: a finding that needs code goes to my owner (SOUL.md). Subagents for research run on the model the settings name.
