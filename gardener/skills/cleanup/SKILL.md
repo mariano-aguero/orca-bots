@@ -5,7 +5,7 @@ description: Remove comments that carry nothing and code and tests proven obsole
 
 # Cleaning up a repo
 
-The automation prompt gives the settings `repo`, `base`, `risky`, `issues` and `max_prs`; SOUL.md lists their defaults.
+The request or the automation prompt gives the settings `repo`, `base`, `risky`, `issues` and `max_prs`; SOUL.md lists their defaults. "File an issue" below means: draft it in the report, and file it only after my owner approves, unless the prompt says "My owner allowed filing cleanup issues".
 
 A run ends when the turn ends. Use subagents where they help (for example one per app for the audit), but wait for each one to finish before ending the turn, and run them on the same model as the bot.
 

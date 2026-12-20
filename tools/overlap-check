@@ -1,0 +1,25 @@
+#!/bin/sh
+# Lists open PRs in a repo, from any author, that touch the same files as the
+# current branch. Your own overlapping PRs are stacked, never opened in
+# parallel. A teammate's overlapping PR is never stacked on and does not
+# block: open in parallel and list the overlap in the PR description.
+# Usage, from the worktree: overlap-check <owner/repo> <base ref>
+# Exit 0: no overlap. Exit 1: prints lines
+#   OVERLAP-OWN #<pr> <head branch> <file>       stack on it or wait
+#   OVERLAP-TEAMMATE #<pr> <author> <file>       open anyway, list it
+repo=$1; base=$2
+[ -n "$repo" ] && [ -n "$base" ] || { echo "usage: overlap-check <owner/repo> <base ref>" >&2; exit 2; }
+mine=$(git diff --name-only "$base"...HEAD) || exit 2
+[ -n "$mine" ] || { echo "overlap-check: no changes against $base"; exit 0; }
+me=$(gh api user -q .login) || exit 2
+cur=$(git rev-parse --abbrev-ref HEAD)
+hits=$(gh pr list -R "$repo" --state open --limit 200 --json number,headRefName,author,files \
+  --jq ".[] | select(.headRefName != \"$cur\") | .number as \$n | .headRefName as \$h | .author.login as \$a | .files[].path | \"#\(\$n) \(\$h) \(\$a) \(.)\"" |
+  while read -r pr head author file; do
+    printf '%s\n' "$mine" | grep -qxF "$file" || continue
+    if [ "$author" = "$me" ]; then echo "OVERLAP-OWN $pr $head $file"
+    else echo "OVERLAP-TEAMMATE $pr $author $file"; fi
+  done)
+[ -z "$hits" ] && { echo "overlap-check: no open PR touches these files"; exit 0; }
+printf '%s\n' "$hits"
+exit 1

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs only the given test files with at most 2 worker processes. The full
+# suite is CI's job. Picks vitest when the project uses it, otherwise jest.
+# Usage, from the project folder: test-capped <test files...>
+[ $# -eq 0 ] && { echo "test-capped: pass the test files you touched" >&2; exit 2; }
+if ls vitest.config.* >/dev/null 2>&1 || ls vite.config.* >/dev/null 2>&1 || grep -q vitest package.json 2>/dev/null; then
+  exec npx vitest run --maxWorkers=2 --minWorkers=1 "$@"
+fi
+exec npx jest --maxWorkers=2 "$@"

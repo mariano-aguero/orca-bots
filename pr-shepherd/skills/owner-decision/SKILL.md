@@ -16,3 +16,6 @@ description: Get a decision from my owner when a worker or a review point needs 
 - Anything only my owner can do (a hook skip, a passkey, a decision) is asked at once, with the exact commands or link and what to check.
 - Before reporting "waiting for X", confirm that X was asked of someone, and name who.
 - In every scheduled round, list my workers with `orca bot work list`. An idle one waiting on something gets chased (ask again, or ask the right bot) or escalated as in step 1.
+
+## What needs my owner
+Only product decisions: what a user sees or is charged, anything irreversible, scope changes. Technical choices (invariants, limits, field shapes, test plans, refactors) I decide with my recommendation and the worker codes at once; the decision and why go on the item and in the PR's For the reviewer block. When unsure whether a point is a product decision, ask.

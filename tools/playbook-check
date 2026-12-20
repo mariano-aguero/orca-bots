@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+# Mechanical check of the bots' playbooks: every SOUL.md and skills/*/SKILL.md
+# under BOTS_DIR (~/.orca/bots by default). Read only. Prints one line per finding:
+#   <LEVEL> <CHECK> <file>[:line] <message>
+# LEVEL is ERROR (broken: bad frontmatter, missing tool or skill), WARN
+# (likely stale or duplicated) or INFO (sizes).
+# Also runs `claude plugin validate` on each bot's skills/ folder.
+# Usage: playbook-check [--no-orca] [--top N] [--dup-threshold 0.8]
+#   --no-orca  skip the bot and automation lookups (no orca CLI calls)
+# Paths written as shared-tools/<name> resolve against TOOLS_DIR (the folder
+# of this script by default).
+# Exit 0: no ERROR. Exit 1: at least one ERROR.
+import json, os, re, subprocess, sys
+from itertools import combinations
+
+BOTS = os.path.expanduser(os.environ.get("BOTS_DIR", "~/.orca/bots"))
+SHARED = os.environ.get("TOOLS_DIR", os.path.dirname(os.path.abspath(__file__)))
+ORCA = os.environ.get("ORCA_CLI_COMMAND", "orca")
+PLUGIN_SKILLS = os.path.expanduser("~/.claude/plugins/cache")
+
+args = sys.argv[1:]
+use_orca = "--no-orca" not in args
+top = int(args[args.index("--top") + 1]) if "--top" in args else 10
+dup_min = float(args[args.index("--dup-threshold") + 1]) if "--dup-threshold" in args else 0.8
+
+findings = []
+
+
+def report(level, check, where, msg):
+    findings.append((level, check, where, msg))
+
+
+def rel(path):
+    return os.path.relpath(path, BOTS)
+
+
+def orca_json(*cmd):
+    try:
+        out = subprocess.run([ORCA, *cmd, "--json"], capture_output=True, text=True, timeout=60)
+        return json.loads(out.stdout)["result"]
+    except Exception as e:  # report and go on without that check
+        report("WARN", "orca", "-", f"could not run {' '.join(cmd)}: {e}")
+        return None
+
+
+# Playbook files: (bot folder, path)
+files = []
+bot_dirs = sorted(d for d in os.listdir(BOTS)
+                  if os.path.isfile(os.path.join(BOTS, d, "SOUL.md")))
+for d in bot_dirs:
+    files.append((d, os.path.join(BOTS, d, "SOUL.md")))
+    sk = os.path.join(BOTS, d, "skills")
+    if os.path.isdir(sk):
+        for s in sorted(os.listdir(sk)):
+            p = os.path.join(sk, s, "SKILL.md")
+            if os.path.isdir(os.path.join(sk, s)):
+                if os.path.isfile(p):
+                    files.append((d, p))
+                else:
+                    report("ERROR", "frontmatter", rel(os.path.join(sk, s)), "skill folder without SKILL.md")
+
+texts = {p: open(p, encoding="utf-8", errors="replace").read() for _, p in files}
+
+# Bot names: folder -> display name from bot.json, and the live list from Orca.
+folder_name = {}
+for d in bot_dirs:
+    try:
+        folder_name[d] = json.load(open(os.path.join(BOTS, d, "bot.json"))).get("name", d)
+    except Exception:
+        folder_name[d] = d
+live_bots = None
+automations = None
+if use_orca:
+    r = orca_json("bot", "list")
+    if r:
+        live_bots = {b["name"] for b in r.get("bots", [])}
+    r = orca_json("automations", "list")
+    if r:
+        automations = [a for a in r.get("automations", [])]
+
+if live_bots is not None:
+    for d in bot_dirs:
+        if folder_name[d] not in live_bots:
+            report("WARN", "bot", f"{d}/SOUL.md", f"folder for '{folder_name[d]}' is not in orca bot list (deleted bot or leftover folder)")
+
+# 1. Frontmatter of each SKILL.md
+for d, p in files:
+    if not p.endswith("SKILL.md"):
+        continue
+    t = texts[p]
+    m = re.match(r"---\n(.*?)\n---\n", t, re.S)
+    if not m:
+        report("ERROR", "frontmatter", rel(p), "no frontmatter block (--- ... ---) at the top")
+        continue
+    fm = {}
+    for line in m.group(1).splitlines():
+        if not line.strip() or line.startswith((" ", "\t", "#")):
+            continue
+        if ":" not in line:
+            report("ERROR", "frontmatter", rel(p), f"line does not parse as key: value: {line[:60]}")
+            continue
+        k, v = line.split(":", 1)
+        fm[k.strip()] = v.strip()
+    for key in ("name", "description"):
+        if not fm.get(key):
+            report("ERROR", "frontmatter", rel(p), f"missing {key}")
+    folder = os.path.basename(os.path.dirname(p))
+    if fm.get("name") and fm["name"] != folder:
+        report("WARN", "frontmatter", rel(p), f"name '{fm['name']}' differs from folder '{folder}'")
+
+
+# 1b. claude plugin validate on each bot's skills/.
+# Its errors are ERROR, its warnings WARN; no claude command is one WARN.
+import shutil
+claude = shutil.which("claude")
+if not claude:
+    report("WARN", "validate", "-", "claude command not found; skipped claude plugin validate")
+else:
+    for d in bot_dirs:
+        sk = os.path.join(BOTS, d, "skills")
+        if not os.path.isdir(sk):
+            continue
+        try:
+            out = subprocess.run([claude, "plugin", "validate", "--json", sk],
+                                 capture_output=True, text=True, timeout=120)
+            res = json.loads(out.stdout)
+        except Exception as e:
+            report("ERROR", "validate", f"{d}/skills", f"claude plugin validate did not run: {e}")
+            continue
+        for c in res.get("contents") or []:
+            where = rel(c.get("file", sk))
+            for e in c.get("errors") or []:
+                report("ERROR", "validate", where, f"{e.get('path', '')}: {e.get('message', '')}")
+            for w in c.get("warnings") or []:
+                report("WARN", "validate", where, f"{w.get('path', '')}: {w.get('message', '')}")
+        if not res.get("success", False) and not any(c.get("errors") for c in res.get("contents") or []):
+            report("ERROR", "validate", f"{d}/skills", "claude plugin validate failed with no detail")
+
+# 2. References that do not exist
+def lines_of(p):
+    return enumerate(texts[p].splitlines(), 1)
+
+
+plugin_skill_names = set()
+if os.path.isdir(PLUGIN_SKILLS):
+    for root, dirs, _ in os.walk(PLUGIN_SKILLS):
+        if os.path.basename(root) == "skills":
+            plugin_skill_names.update(dirs)
+            dirs[:] = []
+
+path_re = re.compile(r"(~/[^\s`'\")\]]+|/(?:Users|home)/[^\s`'\")\]]+|shared-tools/[A-Za-z0-9._-]+)")
+skill_re = re.compile(r"skills/([a-z0-9][a-z0-9-]+)")
+pstack_re = re.compile(r"\bpstack:([a-z0-9-]+)")
+botref_re = re.compile(r"bot:(?:<[^>]+>|\"([^\"]+)\"|'([^']+)'|([A-Za-z][\w-]*(?: [a-z][\w-]*)?))")
+auto_re = re.compile(r"(?:automation|automations)\s+[\"\u201c']([^\"\u201d']+)[\"\u201d']|[\"\u201c']([^\"\u201d']+)[\"\u201d']\s+automation")
+
+auto_names = {a["name"] for a in automations} if automations is not None else None
+for d, p in files:
+    base = os.path.join(BOTS, d)
+    for n, line in lines_of(p):
+        where = f"{rel(p)}:{n}"
+        for raw in path_re.findall(line):
+            tok = raw.rstrip(".,:;")
+            if any(c in tok for c in "<>*{}$|\\") or tok in ("~/", "/Users/", "/home/"):
+                continue
+            if tok.startswith("shared-tools/"):
+                full = os.path.join(SHARED, tok.split("/", 1)[1])
+            else:
+                full = os.path.expanduser(tok)
+            rest = line.split(raw, 1)[1].split()
+            if not os.path.exists(full) and rest and os.path.exists(full + " " + rest[0].rstrip(".,:;`")):
+                continue  # path with a space, such as ~/Google Drive
+            if not os.path.exists(full):
+                report("ERROR" if "shared-tools" in tok else "WARN", "path", where, f"names a path that does not exist: {tok}")
+        for s in skill_re.findall(line):
+            if "<" in s:
+                continue
+            if not os.path.isdir(os.path.join(base, "skills", s)):
+                others = [b for b in bot_dirs if os.path.isdir(os.path.join(BOTS, b, "skills", s))]
+                hint = f" (exists in {', '.join(others)}, which this bot cannot load)" if others else ""
+                report("ERROR", "skill", where, f"names skills/{s}, not in this bot{hint}")
+        for s in pstack_re.findall(line):
+            if plugin_skill_names and s not in plugin_skill_names:
+                report("WARN", "skill", where, f"names pstack:{s}, not found in the installed plugins")
+        if live_bots is not None:
+            for g in botref_re.findall(line):
+                name = next((x for x in g if x), "").strip()
+                if not name or name.lower() in ("name", "your", "you", "your name"):
+                    continue
+                if not any(b.lower() == name.lower() or b.lower().startswith(name.lower() + " ") or name.lower().startswith(b.lower()) for b in live_bots):
+                    report("WARN", "bot", where, f"names bot:{name}, not in orca bot list")
+        if auto_names is not None:
+            for g in auto_re.findall(line):
+                name = next((x for x in g if x), "").strip()
+                if name and len(name) < 60 and name not in auto_names:
+                    report("WARN", "automation", where, f"names automation '{name}', not in orca automations list")
+
+# Shared tools named by bare word (slot-gate, reviewers, ...) that are gone.
+if os.path.isdir(SHARED):
+    tools = {t for t in os.listdir(SHARED) if not t.startswith(".") and ".bak" not in t}
+    for d, p in files:
+        for n, line in lines_of(p):
+            for m in re.finditer(r"shared(?:-tools)? ([a-z][a-z0-9-]+) (?:script|tool|gate)", line):
+                if m.group(1) not in tools:
+                    report("WARN", "path", f"{rel(p)}:{n}", f"names shared tool '{m.group(1)}', not in shared-tools")
+
+# Automations whose bot folder has no SOUL or that point at missing tools.
+if automations is not None:
+    for a in automations:
+        pre = (a.get("precheck") or {}).get("command", "")
+        found = path_re.findall(pre + " " + (a.get("prompt") or ""))
+        for tok in sorted({t.rstrip(".,:;").split(":")[0] for t in found}):
+            if any(c in tok for c in "<>*{}$|\\"):
+                continue
+            full = os.path.join(SHARED, tok.split("/", 1)[1]) if tok.startswith("shared-tools/") else os.path.expanduser(tok)
+            if os.path.exists(full) or "HOLD-ALL" in tok:
+                continue
+            if os.path.isdir(os.path.dirname(full)):
+                report("INFO", "automation", f"automation '{a['name']}'", f"runtime file not there now (its folder exists): {tok}")
+            else:
+                report("WARN", "automation", f"automation '{a['name']}'", f"names a path whose folder does not exist: {tok}")
+
+# 3. Sizes
+sizes = []
+for d, p in files:
+    t = texts[p]
+    sizes.append((len(t.encode()), len(t.split()), rel(p)))
+for b, w, p in sorted(sizes, reverse=True)[:top]:
+    report("INFO", "size", p, f"{b} bytes, {w} words, ~{b // 4} tokens")
+per_bot = {}
+for b, w, p in sizes:
+    per_bot[p.split("/")[0]] = per_bot.get(p.split("/")[0], 0) + b
+for d, b in sorted(per_bot.items(), key=lambda x: -x[1]):
+    report("INFO", "size", f"{d}/", f"{b} bytes in SOUL plus skills (~{b // 4} tokens)")
+
+
+# 4. Rules repeated across bots, nearly the same
+def norm(s):
+    s = re.sub(r"`[^`]*`", " ", s.lower())
+    return re.findall(r"[^\W\d_]+", s)
+
+
+def shingles(words, k=4):
+    return {" ".join(words[i:i + k]) for i in range(len(words) - k + 1)}
+
+
+units = []
+for d, p in files:
+    for n, line in lines_of(p):
+        line = line.strip().lstrip("-*0123456789. ")
+        w = norm(line)
+        if len(w) >= 12:
+            units.append((d, rel(p), n, line, shingles(w)))
+index = {}
+for i, u in enumerate(units):
+    for s in u[4]:
+        index.setdefault(s, []).append(i)
+pairs = {}
+for s, ids in index.items():
+    if len(ids) > 40:  # boilerplate shingle, skip
+        continue
+    for i, j in combinations(ids, 2):
+        if units[i][0] != units[j][0]:
+            pairs[(i, j)] = pairs.get((i, j), 0) + 1
+groups = {}
+for (i, j), shared in pairs.items():
+    a, b = units[i][4], units[j][4]
+    sim = shared / min(len(a), len(b))
+    if sim >= dup_min:
+        groups.setdefault(i, set()).add(j)
+seen = set()
+for i, js in groups.items():
+    if i in seen:
+        continue
+    members = sorted({i, *js} - seen)
+    seen.update(members)
+    bots = sorted({units[k][0] for k in members})
+    if len(bots) < 2:
+        continue
+    where = ", ".join(f"{units[k][1]}:{units[k][2]}" for k in members)
+    report("WARN", "duplicate", units[i][1] + f":{units[i][2]}",
+           f"rule repeated in {len(bots)} bots ({where}): {units[i][3][:90]}")
+
+order = {"ERROR": 0, "WARN": 1, "INFO": 2}
+for level, check, where, msg in sorted(findings, key=lambda f: (order[f[0]], f[1], f[2])):
+    print(f"{level} {check} {where} {msg}")
+print(f"# {len(files)} files in {len(bot_dirs)} bot folders; "
+      f"{sum(f[0] == 'ERROR' for f in findings)} errors, {sum(f[0] == 'WARN' for f in findings)} warnings", file=sys.stderr)
+sys.exit(1 if any(f[0] == "ERROR" for f in findings) else 0)

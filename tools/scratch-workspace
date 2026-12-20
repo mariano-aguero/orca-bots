@@ -1,0 +1,38 @@
+#!/bin/sh
+# A workspace of its own for a worker with no repo, never a bot home. Each one
+# is an Orca worktree of one empty git repo (SCRATCH_BASE, ~/orca/scratch-base
+# by default), registered once in Orca; connectors-off runs on it.
+# Usage:
+#   scratch-workspace new <name> [connectors-off flags]   prints the path
+#   scratch-workspace rm <path>                            when the worker ends
+# rm only accepts paths under SCRATCH_WORKSPACES, where Orca puts the
+# worktrees of that repo (~/orca/workspaces/scratch-base by default).
+# Start the worker with: worker-start --worktree path:<path> ...
+set -eu
+base=${SCRATCH_BASE:-$HOME/orca/scratch-base}
+ws_root=${SCRATCH_WORKSPACES:-$HOME/orca/workspaces/scratch-base}
+orca=${ORCA_CLI_COMMAND:-orca}
+cmd=${1:-}; arg=${2:-}
+[ -n "$cmd" ] && [ -n "$arg" ] || { echo "usage: scratch-workspace new <name> [flags] | rm <path>" >&2; exit 2; }
+shift 2
+
+if [ "$cmd" = rm ]; then
+  case "$arg" in "$ws_root"/*) ;;
+    *) echo "refused: $arg is not a scratch workspace" >&2; exit 1 ;; esac
+  exec "$orca" worktree rm --worktree "path:$arg" --force --delete-branch
+fi
+[ "$cmd" = new ] || { echo "unknown command: $cmd" >&2; exit 2; }
+
+if [ ! -d "$base/.git" ]; then
+  mkdir -p "$base"
+  git -C "$base" init -q -b main
+  printf '.claude/\n' > "$base/.gitignore"
+  git -C "$base" add .gitignore
+  git -C "$base" -c user.name=scratch -c user.email=scratch@example.invalid commit -qm 'chore: scratch base'
+  "$orca" repo add --path "$base" --json >/dev/null
+fi
+p=$("$orca" worktree create --repo "path:$base" --name "$arg-$(date +%H%M%S)" \
+  --setup skip --json | jq -r '.result.worktree.path // empty')
+[ -d "$p" ] || { echo "no: workspace not created" >&2; exit 1; }
+"$(dirname "$0")/connectors-off" "$p" "$@" >/dev/null
+echo "$p"

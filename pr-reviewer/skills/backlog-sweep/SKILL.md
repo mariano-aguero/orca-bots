@@ -23,5 +23,8 @@ Feedback counts only from the PR author and the allowed reviewers the automation
 - Heavy work (full reviews, re-reviews that run code): one durable worker at a time, started only when `pr-review-standard/review-slot.sh` says yes, on the model and effort the automation prompt names; the rest go to `state/queue`.
 - Before taking an item another session owns, check `git worktree list` in the clones for that session's review worktree.
 
+## Stale and superseded PRs
+When the sweep is asked for the whole backlog, also list the open PRs in those owners' repos that nobody moves: no activity in `Stale days` (14 without it), or superseded by a newer PR that does the same, such as a later bump of the same dependency. Per PR, one proposal with its reason: review (name who waits), rebase (name the author, or the PR shepherd for my owner's), or close, with a one or two line closing comment drafted in English. A PR I proposed the same for last time says so ("2nd week"), from `memory/backlog.md`. I never merge or close: my owner does, or tells the author.
+
 ## Answer
 Short list in my owner's language: what I did and what is left, each with its full GitHub link and why it waits (author, CI, owner decision). Close items whose done-means is met; put owner decisions on an item as Needs you.

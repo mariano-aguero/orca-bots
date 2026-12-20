@@ -19,7 +19,7 @@ A pull request reviewer bot for [Orca](https://github.com/stablyai/orca). It rev
 - `skills/pr-review-standard/base-check.sh`: prints a PR's base and every base change since a time; exits 3 when the base moved, so a re-review also covers what a retarget brought in.
 - `skills/pr-review-standard/review-slot.sh`: says yes or no to starting a review worker. One review checkout at a time, a hold file, a load limit and an optional shared gate across bots.
 - `skills/post-review/SKILL.md`: posting on GitHub once allowed. Checks before posting, comment format, pushback, resolving proved threads, approving, and removing the worktree after.
-- `skills/backlog-sweep/SKILL.md`: "anything pending?". Goes through review requests, reviewed PRs and items, and finishes what the permissions allow.
+- `skills/backlog-sweep/SKILL.md`: "anything pending?". Goes through review requests, reviewed PRs and items, finishes what the permissions allow, and on request lists stale and superseded PRs with a proposal for each. It replaces a separate backlog bot.
 - `skills/corrections/SKILL.md`: what the bot does when it is corrected. It picks the highest fix (redesign, CI check, self check, written rule, human review) before writing any rule.
 - `skills/task-intake/SKILL.md`: the opening lines of every worker or subagent spec, and which tasks skip a planning pass.
 - `examples/automation-schedule.txt`: the prompt for the scheduled run, which does every review and re-review.
@@ -79,7 +79,7 @@ orca automations create --bot "Pull request reviewer" --name "Mentions on PRs" \
   --prompt "$(cat examples/automation-mentions.txt)"
 ```
 
-In your copies, set your GitHub owners in `examples/precheck.sh` and in both prompts, the model and effort for every worker and subagent (for example `claude-opus-5-5` at `medium`), and `Allowed reviewers`: the people whose pushback and review feedback the bot answers. Pick `<max_load>` above your machine's normal busy load; the root README explains the gate.
+In your copies, set your GitHub owners in `examples/precheck.sh` and in both prompts, the model and effort for every worker and subagent (for example `claude-opus-5-5` at `medium`), and `Allowed reviewers`: the people whose pushback and review feedback the bot answers. Add `Stale days: <n>` to change when the backlog sweep calls a PR stale (14 by default). Pick `<max_load>` above your machine's normal busy load; the root README explains the gate.
 
 With the Orca GitHub app on your repos you can wake reviews with events instead (`github.review_requested`, `github.pr_pushed` and `github.mentioned`, each with `in=`) and `examples/automation.txt` as the prompt. Use events or the schedule for reviews, not both, or two runs can work the same pull request. With events alone, a review that could not start waits in the queue until the next event.
 

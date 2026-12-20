@@ -5,7 +5,7 @@ Hourly worker check. This is a backstop; the next job normally starts when a wor
 4. Waiting on something already done (a push that landed, a PR that merged): tell the worker to continue.
 5. Stuck for over 20 minutes on a hung tool or a stale lock: nudge it, and if it does not move, stop and resume it.
 6. Already reported, or only waiting on review while it holds a slot: end its session with `orca orchestration worker-stop --dispatch <id>`, never mid-push.
-7. Free slots (skill worker-brief, Slots) and jobs in state/worker-queue.txt: start jobs until at least `Min working` of my workers are actually working, and remove each started line.
+7. Free slots (Worker slots in tools/worker-common.md) and jobs in state/worker-queue.txt: start jobs until at least `Min working` of my workers are actually working, and remove each started line.
 8. Stacked PRs: run the check in skill worker-result, Stacked PRs.
 Settings for this run:
 Max workers: 4. Min working: 2.
