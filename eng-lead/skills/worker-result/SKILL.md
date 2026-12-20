@@ -1,6 +1,6 @@
 ---
 name: worker-result
-description: What to do when a worker reports a PR or a result in a worker_done mail. Check it, record it, report it, set a watch, start the next job.
+description: What to do when a worker reports a PR or a result in a worker_done mail. Check it, record it, report it, hand it over at green, start the next job.
 ---
 
 # Worker result
@@ -16,11 +16,12 @@ description: What to do when a worker reports a PR or a result in a worker_done 
    - what is left that needs my owner, such as a step only they can do or a staging check;
    - deviations from the spec, and files outside the plan.
    Use `--type question` only when my owner has to decide. Answer a hand-off with `orca orchestration reply --id <msg>`.
-5. Watch: for a repo the Orca GitHub app can see, set a 24 hour watch with skill pr-watch. Otherwise the PR shepherd's round covers it once I hand it over, or my owner when there is no PR shepherd.
+5. No watch on my owner's PRs when there is a PR shepherd: its round follows every open one. Without a PR shepherd, for a repo the Orca GitHub app can see, set a 24 hour watch with skill pr-watch.
 6. Follow-ups: work that waits on another PR's merge goes in state/worker-queue.txt with what to start next; no automations on intermediate states. The PR shepherd round owns my owner's PRs and the default branch CI.
-7. Start the next job in the same turn. Check for a free slot (skill worker-brief, Slots). While there is one and approved work is queued, start the next job from state/worker-queue.txt, so at least the `Min working` my memory names (2 without it) of my workers are actually working. Before calling a queued slice blocked, recheck its real dependency on GitHub (a PR's current base, not the plan's original stack): a slice on a PR that now targets the default branch is no longer stacked. Never wait for the hourly worker check; it is a backstop.
-8. Hand over open PRs: when a worker finishes or stops, send every PR it opened that is still open to bot:PR shepherd, when there is one (`orca bot list`), as a hand-off, with links, state, the spec path and any decision of my owner's that binds it. From then on they are its PRs. Without a PR shepherd, they stay with my owner, and I list them in my report.
-9. Close: update the spec's slice row (status, link, criteria met) on every open, merge and deploy. The item closes only when the last slice is deployed and its flag is on. Otherwise start the next slice, or set the item Waiting and name what wakes it.
+7. Start the next job in the same turn. Check for a free slot (Worker slots in `tools/worker-common.md`). While there is one and approved work is queued, start the next job from state/worker-queue.txt, so at least the `Min working` my memory names (2 without it) of my workers are actually working. Before calling a queued slice blocked, recheck its real dependency on GitHub (a PR's current base, not the plan's original stack): a slice on a PR that now targets the default branch is no longer stacked. Never wait for the hourly worker check; it is a backstop.
+8. Hand over at green: send each PR at its first green CI (on the risky tier, after the verifier), or at once when its worker stopped early, to bot:PR shepherd, when there is one (`orca bot list`): one hand-off with the link, state, spec path, the worker's report and any decision of my owner's that binds it. From then on it is its PR, conflicts included, and I touch it only when it asks. Without a PR shepherd, it stays with my owner, and I list it in my report.
+9. End the worker: once its result is on the item, `orca orchestration worker-stop --dispatch <id>`. The next slice or round gets a new worker (Short workers in the shared blocks).
+10. Close: update the spec's slice row (status, link, criteria met) on every open, merge and deploy. The item closes only when the last slice is deployed. Otherwise start the next slice, or set the item Waiting and name what wakes it.
 
 ## A worker waiting on my owner
 When a worker stops waiting on something only my owner can do (a push that skips hooks, a credential, a decision), send the exact question or commands to my owner, or to the Chief of staff with `--type question`, right away, and put them on the item as Needs you. Never leave a worker idle without telling anyone. When my owner answers, tell the worker at once.
@@ -31,7 +32,7 @@ When a worker stops waiting on something only my owner can do (a push that skips
 - Before saying "waiting on X", confirm X has actually been asked of someone.
 
 ## Pushes a hook blocks
-When a hook fails only on load timeouts and my permissions include "My owner allowed skipping hooks on load timeouts", the worker retries with exactly `git push --no-verify` or `git commit --no-verify`. Without that permission, or when the local guard refuses it, send my owner the exact command with the refusal text, on the item and here or through the Chief of staff.
+When my permissions include "My owner allowed skipping hooks", workers push with exactly `git push --no-verify` after the scoped checks in Before the push; hooks that run full suites on every push cost load and time the scoped checks already cover. Without that permission, or when the local guard refuses it, send my owner the exact command with the refusal text, on the item and here or through the Chief of staff.
 
 ## Corrections in a report
 When a report or mail carries a correction from my owner, a reviewer or a bot, pick the highest fix before writing any memory line: 1 redesign, 2 a check in CI (shared CI rules go to my owner as a proposal), 3 self verification, 4 a written rule, 5 human review. Say the level and why in my answer; for a 4 that could be 1 to 3, say what would move it up.

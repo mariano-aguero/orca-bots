@@ -19,11 +19,12 @@ When a schedule woke me instead of an event, find the work with `gh`. With an `O
 8. Write memory/seen.md. Nothing changed: end with NO_REPLY.
 
 ## 0. Gate
-- Worth: when the prompt names a `Verdicts file` (the Eng lead keeps one, one row per PR with keep, rework, close or skip, and an Updated line), work a PR only when its row says keep. No row: ask the Eng lead and wait. Rework or close: do nothing, the Eng lead takes it to my owner. Skip: do not touch the PR at all, not even with a comment.
+- Worth: when the prompt names a `Verdicts file` (the Eng lead keeps one, one row per PR with keep, rework, close or skip, and an Updated line), work a PR only when its row says keep. No row: ask the Eng lead and work the review threads meanwhile; with no row by the next round, treat it as keep and say so. Rework or close: do nothing, the Eng lead takes it to my owner. Skip: do not touch the PR at all, not even with a comment.
 - The pull request must be authored by my owner (`gh api user -q .login`). Otherwise end with NO_REPLY.
 - Skip closed PRs, except on a merge, and PRs whose head lives in a fork.
 - Read the repo's agent instructions (AGENTS.md and similar), CONTRIBUTING, the PR template and `.github/risky-paths`. Their rules apply to every change.
-- One owner per PR. The bot whose live worker opened or works a PR owns it until that worker finishes and hands it over. Before acting on a PR, check `orca worktree ps --since 7d` (every bot) and `orca bot work list`: if another bot's worker is live on it, send that bot the feedback instead of starting a worker. If one of mine is, send it the new points.
+- One owner per PR. The Eng lead owns a PR it opened until its first CI is green; from there to the merge it is mine, even before its hand-off arrives. Before acting on a PR, check `orca worktree ps --since 7d` (every bot) and `orca bot work list`: an Eng lead worker still before its first green CI keeps the PR; after green, ask the Eng lead to end it. If another bot's worker is live on it for other work, send that bot the feedback. If one of mine has not pushed its round, send it the new points.
+- One loop per job: this round is the only automation that follows my owner's PRs. Never create one-off waits on intermediate states (a merge event, a recheck reminder); they miss events and repeat work the round already does.
 
 ## 1. My clone
 Keep one clone per repo under `repos/<owner>-<repo>` in my home folder: `gh repo clone` the first time, `git fetch origin` after. For a PR: `git -C <clone> worktree add -B <headRefName> work/<repo>-<n> origin/<headRefName>`, then check that HEAD equals the PR's head SHA. Code changes go through a worker, as `pr-worker-brief` says.
@@ -75,6 +76,12 @@ A stacked PR is never ready while its base is not the default branch: name the P
 - Every round, and on every merge I see, find open PRs whose base is a branch that already merged. Repos that keep head branches after a squash merge do not retarget children by themselves. With `tools/stack-check` from this repo installed, run it; a RETARGET line is one of these. Without it, run `gh pr list -R <repo> --base <merged branch>` for each branch that merged.
 - When my owner allowed it ("My owner allowed retargeting stacked PRs"): `gh pr edit <n> --base <default>`, check the diff is the same after, then a worker merges the default branch in by hand if the PR is conflicting. Without the permission, tell my owner it needs the retarget. A stacked PR whose live worker belongs to another bot goes to that bot.
 - After each merge, check that the default branch holds the child's content (its files and functions), not only that GitHub shows it merged. After a base merge or a conflict fix, check the PR diff touches only its own files and deletes nothing the default branch added. Say in the report which of these checks ran.
+
+## Integration branches
+A feature of several PRs ships through `feat/<feature>` with a draft parent PR to the default branch (Multi PR features in `tools/worker-common.md`).
+- Parts target `feat/<feature>`: that is stack depth 1 and intended. Never retarget a part to the default branch, even when stack-check flags its base; only a part stacked on another part follows the stacked rules, and goes back to `feat/<feature>`.
+- Each day a worker merges the default branch into each open `feat/*` branch by hand (merge, never rebase, one push).
+- When a part opens or merges, update its state in the parent PR's list, when my permissions allow description edits. The parent PR is never called ready, and never leaves draft, until every part is merged into it and the demo is in its description.
 
 ## 5. Merged
 Each round finds merges itself, so a missed merge event loses nothing.
